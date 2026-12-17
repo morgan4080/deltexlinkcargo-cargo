@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deltex Link Cargo · Design study</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@1,60,400&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#10132b;--mist:#f4f5fc;--iris:#4b42e8;--lilac:#b7bbff;--muted:#545972;--steel:#80859e}
+body{margin:0;color:var(--ink);font:16px/1.5 'DM Sans',Arial,sans-serif;background:var(--mist)}
+.wrap{width:min(1248px,100% - 112px);margin:auto}
+.hero{isolation:isolate;position:relative;background:radial-gradient(ellipse at 68% 115%,#46419d,transparent 58%),linear-gradient(115deg,#10132b 28%,#20214d);color:white;overflow:hidden}
+.hero:before,.hero:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+.hero:before{background:url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");opacity:.12}
+.hero:after{background:radial-gradient(#b7bbff44 .85px,transparent 1px) 0 0/16px 16px;mask-image:linear-gradient(125deg,#000,transparent 34%,transparent 65%,#000)}
+.chart{position:absolute;width:100%;height:100%;bottom:0;z-index:-1;pointer-events:none}
+header{border-bottom:1px solid #ffffff24}
+header .wrap,.row,.brand,nav,a,button,.tag,.note,.mode span{display:flex;align-items:center}
+header .wrap,.row{justify-content:space-between;gap:12px}
+header .wrap{min-height:84px}
+.brand{font-size:22px;font-weight:700;letter-spacing:-.05em;gap:12px}
+.brand svg{width:42px;height:34px;color:var(--lilac);stroke:none;fill:currentColor}
+nav{gap:32px}
+a{color:inherit;text-decoration:none;font-size:14px;font-weight:500;gap:10px;min-height:44px}
+a:hover{color:var(--lilac)}
+nav a:last-child{padding:0 18px;border:1px solid #ffffff80;border-radius:12px}
+nav a:last-child:hover{background:#ffffff14;color:white}
+main{display:grid;grid-template-columns:1.28fr 1fr;gap:6%;align-items:center;padding:80px 0 100px}
+article{min-width:0;padding-bottom:24px}
+.tag{gap:14px;color:var(--lilac);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+.tag:before{content:'';width:36px;height:10px;background:repeating-linear-gradient(115deg,currentColor 0 2px,transparent 2px 6px)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(42px,5.75vw,84px);font-weight:500;line-height:1.04;letter-spacing:-.065em;margin:28px 0 24px}
+em{font:italic 400 1.08em/.98 Newsreader,Georgia,serif;letter-spacing:-.045em;color:var(--lilac)}
+h1 em{display:block;margin-top:.11em}
+p{font-size:19px;line-height:1.56;color:#d9dbf2;max-width:48ch}
+form{min-width:0;padding:34px;background:white;color:var(--ink);border-radius:24px;box-shadow:0 24px 64px #08092438}
+h2{font-size:clamp(30px,3vw,46px);font-weight:500;line-height:1.15;letter-spacing:-.055em}
+form h2{font-size:28px;font-weight:600}
+small,.note{font-size:14px;color:var(--muted)}
+form .row small{white-space:nowrap}
+fieldset{border:0;padding:0;min-width:0;margin:26px 0 20px}
+legend,label{font-size:14px;font-weight:600;padding:0}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.mode{position:relative}
+.mode span{flex-direction:column;justify-content:center;gap:6px;border:1px solid var(--steel);border-radius:12px;height:78px;font-size:13px;font-weight:500}
+.mode input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mode:hover span,.place:hover{border-color:var(--iris);background:var(--mist)}
+.mode input:checked+span{background:#efefff;color:#3730bd;box-shadow:inset 0 0 0 1px var(--iris);border-color:var(--iris);font-weight:700}
+.mode input:checked+span:before{content:'✓';position:absolute;right:5px;top:5px;font-size:11px;width:16px;text-align:center;line-height:16px;color:white;background:var(--iris);border-radius:50%}
+:focus-visible,.mode input:focus-visible+span{outline:3px solid var(--iris);outline-offset:3px}
+a:focus-visible{outline-color:var(--lilac)}
+.pair{position:relative;display:grid;gap:12px}
+.place{display:grid;align-items:center;grid-template-columns:26px 1fr;column-gap:12px;padding:10px 56px 10px 16px;border:1px solid var(--steel);border-radius:14px;background:#fafbff;cursor:text}
+.place svg{grid-row:span 2;color:var(--iris)}
+.place input{width:100%;min-width:0;background:transparent;outline:0;border:0;padding:0;font:400 16px/24px 'DM Sans',Arial,sans-serif;color:var(--ink)}
+.place:focus-within{border-color:var(--iris);box-shadow:0 0 0 1px var(--iris),0 0 0 5px #4b42e820;background:white}
+::placeholder{color:var(--muted);opacity:1}
+button{font:600 16px 'DM Sans',Arial,sans-serif;color:white;cursor:pointer;justify-content:center;border:0;gap:14px}
+button,.mode span,.place,a,button svg{transition:background .16s,box-shadow .16s,transform .16s,border-color .16s}
+.swap{position:absolute;top:calc(50% - 22px);right:14px;background:white;color:var(--ink);border-radius:50%;border:1px solid var(--steel);width:44px;height:44px;box-shadow:0 3px 8px #10132b14}
+.swap:hover{color:var(--iris);border-color:var(--iris)}
+.swap:active svg{transform:rotate(180deg)}
+.primary{margin-top:22px;background:var(--iris);box-shadow:inset 0 1px 0 #ffffff45,0 5px 12px #4b42e82b;width:100%;min-height:56px;border-radius:14px;padding:12px 20px}
+.primary:hover{background:#3730bd;box-shadow:0 6px 16px #4b42e83d}
+.primary:hover svg{transform:translateX(4px)}
+.primary:active{background:var(--ink);transform:translateY(1px)}
+.note{justify-content:center;gap:6px;margin-top:14px;font-size:13px;text-align:center}
+output:not(:empty){display:block;font-size:15px;margin-top:16px;font-weight:600;color:#08675e;overflow-wrap:anywhere}
+output.error:not(:empty){color:#b32f31}
+.place:has([aria-invalid=true]){border-color:#b32f31}
+section{padding:68px 0 84px;background:radial-gradient(#10132b19 .8px,transparent 1px) 0 0/16px 16px}
+section em{color:var(--iris)}
+.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:32px}
+.palette div{font-weight:600}
+.palette div:before{content:'';display:block;height:98px;background:var(--colour);border-radius:14px;margin-bottom:12px;border:1px solid #10132b12}
+.palette small{display:block;font-weight:400}
+@media(max-width:1199px){.wrap{width:calc(100% - 64px)}main{grid-template-columns:1fr 1fr;gap:32px}form{padding:24px}h1{font-size:5.25vw}}
+@media(max-width:1023px){main{grid-template-columns:1fr;gap:32px;padding:52px 0}.wrap{max-width:640px}article{padding:0}.palette{grid-template-columns:repeat(3,1fr)}h1{font-size:clamp(42px,9vw,74px)}.chart{height:60%}}
+@media(max-width:640px){.wrap{width:calc(100% - 40px)}header .wrap{min-height:68px}.brand{font-size:18px;gap:6px}.brand svg{width:30px}nav a:first-child{display:none}nav a:last-child{padding:0 12px;font-size:13px;gap:4px}nav svg{width:16px}main{padding:40px 0}.tag{font-size:10px}h1{margin:22px 0 16px;font-size:11vw}p{font-size:17px}form{padding:20px;border-radius:20px}form h2{font-size:23px}.modes{gap:6px}.mode span{font-size:12px}.place{padding-left:12px;column-gap:6px}.palette{grid-template-columns:repeat(2,1fr)}.row{flex-wrap:wrap}section{padding:44px 0}}
+@media(max-width:389px){.wrap{width:calc(100% - 32px)}.modes{grid-template-columns:1fr 1fr}.mode span{height:62px;gap:3px}.brand{font-size:16px}form{padding:16px}.place{grid-template-columns:1fr}.place svg{display:none}.primary{padding:12px 8px;gap:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+</style>
+<div class="hero" id="top">
+<svg class="chart" viewBox="0 0 1440 820" preserveAspectRatio="none" aria-hidden="true"><g stroke="#b7bbff" stroke-width=".8" opacity=".32"><path d="M-20 640 C345 875 472 530 810 688 S1220 390 1460 204"/><path d="M-20 647 C345 878 472 542 810 695 S1220 404 1460 212"/><path d="M-20 654 C345 881 472 554 810 702 S1220 418 1460 220"/><path d="M-20 661 C345 884 472 566 810 709 S1220 432 1460 228"/><path d="M-20 668 C345 887 472 578 810 716 S1220 446 1460 236"/><path d="M-20 675 C345 890 472 590 810 723 S1220 460 1460 244"/><path d="M-20 682 C345 893 472 602 810 730 S1220 474 1460 252"/><path d="M-20 689 C345 896 472 614 810 737 S1220 488 1460 260"/><path d="M-20 696 C345 899 472 626 810 744 S1220 502 1460 268"/><path d="M-20 703 C345 902 472 638 810 751 S1220 516 1460 276"/><path d="M-20 710 C345 905 472 650 810 758 S1220 530 1460 284"/><path d="M-20 717 C345 908 472 662 810 765 S1220 544 1460 292"/><path d="M-20 724 C345 911 472 674 810 772 S1220 558 1460 300"/><path d="M-20 731 C345 914 472 686 810 779 S1220 572 1460 308"/><path d="M-20 738 C345 917 472 698 810 786 S1220 586 1460 316"/><path d="M-20 745 C345 920 472 710 810 793 S1220 600 1460 324"/><path d="M-20 752 C345 923 472 722 810 800 S1220 614 1460 332"/><path d="M-20 759 C345 926 472 734 810 807 S1220 628 1460 340"/><path d="M-20 766 C345 929 472 746 810 814 S1220 642 1460 348"/><path d="M-20 773 C345 932 472 758 810 821 S1220 656 1460 356"/><path d="M-20 780 C345 935 472 770 810 828 S1220 670 1460 364"/><path d="M-20 787 C345 938 472 782 810 835 S1220 684 1460 372"/><path d="M-20 794 C345 941 472 794 810 842 S1220 698 1460 380"/><path d="M-20 801 C345 944 472 806 810 849 S1220 712 1460 388"/><path d="M-20 808 C345 947 472 818 810 856 S1220 726 1460 396"/><path d="M-20 815 C345 950 472 830 810 863 S1220 740 1460 404"/><path d="M-20 822 C345 953 472 842 810 870 S1220 754 1460 412"/><path d="M-20 829 C345 956 472 854 810 877 S1220 768 1460 420"/><path d="M-20 836 C345 959 472 866 810 884 S1220 782 1460 428"/><path d="M-20 843 C345 962 472 878 810 891 S1220 796 1460 436"/><path d="M-20 850 C345 965 472 890 810 898 S1220 810 1460 444"/><path d="M-20 857 C345 968 472 902 810 905 S1220 824 1460 452"/><path d="M-20 864 C345 971 472 914 810 912 S1220 838 1460 460"/><path d="M-20 871 C345 974 472 926 810 919 S1220 852 1460 468"/><path d="M-20 878 C345 977 472 938 810 926 S1220 866 1460 476"/><path d="M-20 885 C345 980 472 950 810 933 S1220 880 1460 484"/><path d="M-20 892 C345 983 472 962 810 940 S1220 894 1460 492"/><path d="M-20 899 C345 986 472 974 810 947 S1220 908 1460 500"/><path d="M-20 906 C345 989 472 986 810 954 S1220 922 1460 508"/><path d="M-20 913 C345 992 472 998 810 961 S1220 936 1460 516"/><path d="M-20 920 C345 995 472 1010 810 968 S1220 950 1460 524"/><path d="M-20 927 C345 998 472 1022 810 975 S1220 964 1460 532"/></g></svg>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 42 34" aria-hidden="true"><path d="M0 31 16 3h9L9 31zm13 0L29 3l5 8-7 12h14l-5 8z"/></svg>Deltex Link Cargo</div>
+<nav><a href="#route">Route builder</a><a href="#style">Style guide <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l13 13M6 19h12V7"/></svg></a></nav></div></header>
+<main class="wrap"><article>
+<div class="tag">International freight forwarding</div>
+<h1>One contact <br>from pickup <em>to delivery.</em></h1>
+<p>We coordinate air, sea and road freight between Africa, the Middle East and markets worldwide, including customs clearance and final delivery.</p>
+</article>
+<form id="route" autocomplete="off">
+<div class="row"><h2>Plan your shipment</h2><small>Preview</small></div>
+<fieldset><legend>Freight mode</legend><div class="modes">
+<label class="mode"><input type="radio" name="mode" value="Air" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3q2 2-1 5l-4 4 2 8-2 2-5-7-5 4v3l-4-4h3l4-5-7-5 2-2 8 2 4-4q3-3 5-1z"/></svg>Air</span></label>
+<label class="mode"><input type="radio" name="mode" value="Sea" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l-2-6 11-4 11 4-2 6M5 9V4h14v5M10 4V2h4v2M12 7v9M2 20q3 2 5 0t5 0 5 0 5 0"/></svg>Sea</span></label>
+<label class="mode"><input type="radio" name="mode" value="Road" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17V5h12v12H9m-4 0H2m12-9h5l3 5v4h-2m-6 0h2M9 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m11 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Road</span></label>
+<label class="mode"><input type="radio" name="mode" value="Specialist" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Specialist</span></label>
+</div></fieldset>
+<div class="pair">
+<label class="place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Origin<input required name="origin" placeholder="City, port or airport"></label>
+<label class="place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Destination<input required name="destination" placeholder="City, port or airport"></label>
+<button class="swap" type="button" aria-label="Swap origin and destination"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4L3 8m4-4 4 4m6-4v16l4-4m-4 4-4-4"/></svg></button>
+</div>
+<button class="primary">Preview route summary <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>
+<output aria-live="polite"></output>
+<div class="note">Design preview only. No details are sent.</div>
+</form></main></div>
+<section id="style"><div class="wrap">
+<div class="row"><h2>Colour <em>&amp; type</em></h2><small>DM Sans 400–700 &nbsp; / &nbsp; Newsreader Italic 400</small></div>
+<div class="palette">
+<div style="--colour:#10132B">Midnight<small>#10132B</small></div>
+<div style="--colour:#4B42E8">Iris<small>#4B42E8</small></div>
+<div style="--colour:#3730BD">Indigo<small>#3730BD</small></div>
+<div style="--colour:#B7BBFF">Lilac<small>#B7BBFF</small></div>
+<div style="--colour:#545972">Slate<small>#545972</small></div>
+<div style="--colour:#F4F5FC">Mist<small>#F4F5FC</small></div>
+</div></div></section>
+<script>
+const form=document.querySelector('form'), result=document.querySelector('output');
+const [start,end]=form.querySelectorAll('.place input');
+function resetFeedback(){
+  result.value='';
+  result.className='';
+  for(const field of [start,end]) field.removeAttribute('aria-invalid');
+}
+form.oninput=resetFeedback;
+form.querySelector('.swap').onclick=()=>{
+  resetFeedback();
+  [start.value,end.value]=[end.value,start.value];
+  result.value='Origin and destination swapped.';
+};
+form.onsubmit=event=>{
+  event.preventDefault();
+  resetFeedback();
+  const a=start.value.trim(), b=end.value.trim();
+  if(!a || !b || a.toLowerCase()===b.toLowerCase()){
+    const field=!a?start:end;
+    field.setAttribute('aria-invalid','true');
+    field.focus();
+    result.className='error';
+    result.value=!a?'Enter an origin.':!b?'Enter a destination.':'Choose a destination different from the origin.';
+  }else result.value=form.elements.mode.value+' · '+a+' → '+b;
+};
+</script>
+
+
