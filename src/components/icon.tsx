@@ -39,11 +39,6 @@ export function Icon({ name }: { name: keyof typeof icons }) {
 }
 export function Brand() {
   return (
-    <Link href="/" className="brand">
-      <svg viewBox="0 0 42 34" aria-hidden="true">
-        <path d="M0 31 16 3h9L9 31zm13 0L29 3l5 8-7 12h14l-5 8z" />
-      </svg>
-      Deltex Link Cargo
-    </Link>
+    <Link href="/" className="brand" aria-label="Deltex Link Cargo" />
   );
 }

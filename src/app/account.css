@@ -4,9 +4,6 @@
   background:
     radial-gradient(ellipse at 80% 105%, #46419d, transparent 65%), var(--ink);
 }
-.account .brand {
-  width: fit-content;
-}
 .account-card {
   background: white;
   color: var(--ink);

@@ -6,6 +6,7 @@
   --mist: #f4f5fc;
   --iris: #4b42e8;
   --scarlet: #f33525;
+  --logo-gold: #fe970d;
   --lilac: #b7bbff;
   --muted: #545972;
   --steel: #80859e;
@@ -91,17 +92,25 @@ header .wrap {
   min-height: 84px;
 }
 .brand {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  gap: 12px;
+  width: 158px;
+  flex-shrink: 0;
 }
-.brand svg {
-  width: 42px;
-  height: 34px;
-  color: var(--lilac);
-  stroke: none;
-  fill: currentColor;
+.brand::before {
+  content: "";
+  width: 100%;
+  aspect-ratio: 500 / 197;
+  /* The aircraft extends past the globe, above the D in the invoice artwork. */
+  background:
+    linear-gradient(var(--logo-gold) 25%, transparent 25%),
+    linear-gradient(to right, var(--logo-gold) 27%, transparent 27%),
+    linear-gradient(var(--scarlet) 71.57%, currentColor 71.57%);
+  mask: url("../../assets/deltex-logo.png") center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .brand::before {
+    forced-color-adjust: none;
+    background: LinkText;
+  }
 }
 nav {
   gap: 32px;
@@ -493,13 +502,6 @@ output.error:not(:empty) {
   header .wrap {
     min-height: 68px;
   }
-  .brand {
-    font-size: 18px;
-    gap: 6px;
-  }
-  .brand svg {
-    width: 30px;
-  }
   nav svg {
     width: 16px;
   }
@@ -550,9 +552,6 @@ output.error:not(:empty) {
   .mode span {
     height: 62px;
     gap: 3px;
-  }
-  .brand {
-    font-size: 16px;
   }
   .quote {
     padding: 16px;
@@ -1177,6 +1176,9 @@ dialog a:hover {
   }
 }
 @media (max-width: 1023px) {
+  .brand {
+    width: 128px;
+  }
   header .wrap {
     min-height: 68px;
   }
