@@ -22,8 +22,14 @@ export function publicConfig(): ContactInfo {
     address: env.PUBLIC_ADDRESS,
   };
 }
-async function deliver(
-  message: { to: string[]; subject: string; text: string; reply_to?: string },
+export async function deliver(
+  message: {
+    to: string[];
+    subject: string;
+    text: string;
+    html?: string;
+    reply_to?: string;
+  },
   token: string,
 ) {
   const response = await fetch("https://api.resend.com/emails", {
@@ -60,13 +66,12 @@ export async function sendInquiry({
     },
     hash + "-staff",
   );
+  if (quote) return;
   await deliver(
     {
       to: [email],
       subject: "Deltex Link Cargo | Request received",
-      text: quote
-        ? "Thank you for your freight quote request. We’ll reply within two business hours with routing options, transit times and pricing."
-        : "Thank you for contacting Deltex Link Cargo. Our team has received your inquiry.",
+      text: "Thank you for contacting Deltex Link Cargo. Our team has received your inquiry.",
     },
     hash + "-receipt",
   );

@@ -1,5 +1,15 @@
 import Link from "next/link";
 const icons = {
+  message:"M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6",
+  whatsapp:"M3 21l1.5-5A9.5 9.5 0 1 1 8 19.5ZM8 7q-3 3 2 7t7 1l-3-2-1 1q-3-1-4-4l1-1-1-2Z",
+  envelope: "M3 5h18v14H3zM3 6l9 7 9-7",
+  hamburger: "M3 5h18M3 12h18M3 19h18",
+  overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  people:
+    "M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2q0-5 8-5t8 5v2M17 4q6 3 0 8m2 3q3 1 3 5",
+  refresh: "M21 11a9 9 0 1 0-2 7M21 4v7h-7",
+  plus: "M12 4v16M4 12h16",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
   arrow: "M3 12h18m-7-7 7 7-7 7",
   left: "M21 12H3m7-7-7 7 7 7",
   diagonal: "M5 19 19 5M5 5h14v14",

@@ -53,10 +53,12 @@ export async function POST(request: Request) {
     if (!parsed.success) return fail(400);
     try {
       const receipt = await receive(parsed.data);
-      let mailed = false;
-      if (publicConfig().quote) {
+      const mailed = Boolean(
+        receipt.queued && process.env.RESEND_API_KEY && process.env.MAIL_FROM,
+      );
+      if (receipt.created && publicConfig().quote) {
         const { email, body } = parsed.data;
-        mailed = await sendInquiry({
+        await sendInquiry({
           key: "quote",
           email,
           body: receipt.ref + "\n" + body,

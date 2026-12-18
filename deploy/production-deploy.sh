@@ -60,9 +60,21 @@ wait_for() {
   echo "Health check failed for $url" >&2
   return 1
 }
+ensure_operations() {
+  # The Strapi user tables exist only after the first CMS start. The SQL file
+  # is installed by provisioning, never read from a deploy account's archive.
+  local installed
+  installed=$(runuser -u postgres -- psql -X -At -d "$database" -c "SELECT to_regclass('freight.profiles') IS NOT NULL AND to_regclass('freight.staff_access') IS NOT NULL AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema='freight' AND table_name='mail' AND column_name='suppressed')") || return 1
+  if [[ $installed != t ]]; then
+    echo "Applying Deltex account, permissions, audit and notification migration."
+    runuser -u postgres -- psql -X -q -d "$database" --single-transaction -v ON_ERROR_STOP=1 -v cms_user=deltexlinkcargo_cms -f - < "$config/operations.sql" || return 1
+  fi
+  runuser -u postgres -- psql -X -q -d "$database" -v ON_ERROR_STOP=1 -c 'SET ROLE deltex_freight_app; SELECT p.version,m.suppressed FROM freight.profiles p, freight.mail m, freight.identities i, freight.audit a, freight.staff_access s LIMIT 0;' >/dev/null
+}
 start_services() {
   systemctl restart "$service-cms.service" &&
     wait_for "$cms/_health" &&
+    ensure_operations &&
     systemctl restart "$service-web.service" &&
     wait_for "$web/" &&
     wait_for "$web/login"

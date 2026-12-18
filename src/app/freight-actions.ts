@@ -18,3 +18,22 @@ export async function updateDesk(form: FormData) {
     };
   }
 }
+
+import { auditRows } from "@/lib/operations";
+import { z } from "zod";
+import type { AuditEntry } from "@/lib/permissions";
+export async function searchAudit(filters: unknown): Promise<AuditEntry[]> {
+  const account = await workspace();
+  if (!account) throw Error("Sign in required");
+  const date = z.union([z.literal(""), z.iso.date()]);
+  const query = z
+    .object({
+      query: z.string().trim().max(140),
+      role: z.string().max(32),
+      from: date,
+      to: date,
+      page: z.number().int().min(0).max(100000),
+    })
+    .parse(filters);
+  return auditRows(account, query);
+}

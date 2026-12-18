@@ -47,3 +47,6 @@ for f in "$config/web.env" "$config/cms.env"; do
 done
 sql -d deltexlinkcargo -c 'GRANT USAGE, CREATE ON SCHEMA public TO deltexlinkcargo_cms'
 sql -d deltexlinkcargo --single-transaction < freight.sql
+if [[ $(sql -d deltexlinkcargo -Atc "SELECT to_regclass('public.up_users') IS NOT NULL") == t ]]; then
+  sql -d deltexlinkcargo -v cms_user=deltexlinkcargo_cms --single-transaction -f - < operations.sql
+fi

@@ -1,0 +1,140 @@
+-- Apply as the database administrator after Strapi has created its user tables.
+CREATE TABLE IF NOT EXISTS freight.staff_access (
+ account text PRIMARY KEY, role text NOT NULL CHECK(role IN ('administrator','operations','pricing','warehouse','support','auditor','pending'))
+);
+CREATE TABLE IF NOT EXISTS freight.audit (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), happened timestamptz NOT NULL DEFAULT clock_timestamp(),
+ actor text NOT NULL, role text NOT NULL, action text NOT NULL, entity text NOT NULL,
+ details jsonb NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS audit_time ON freight.audit(happened DESC);
+CREATE TABLE IF NOT EXISTS freight.mail (
+ id text PRIMARY KEY, created timestamptz NOT NULL DEFAULT clock_timestamp(),
+ recipient text NOT NULL, kind text NOT NULL, payload jsonb NOT NULL,
+ attempts integer NOT NULL DEFAULT 0, available timestamptz NOT NULL DEFAULT now(),
+ sent timestamptz, failure text
+);
+CREATE INDEX IF NOT EXISTS mail_ready ON freight.mail(available) WHERE sent IS NULL;
+ALTER TABLE freight.mail ADD COLUMN IF NOT EXISTS suppressed boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS freight.profiles (
+ account text PRIMARY KEY, display_name text NOT NULL DEFAULT '', company text NOT NULL DEFAULT '',
+ job_title text NOT NULL DEFAULT '', phone text NOT NULL DEFAULT '',
+ email_consent text, whatsapp boolean NOT NULL DEFAULT false, sms boolean NOT NULL DEFAULT false,
+ version integer NOT NULL DEFAULT 1, updated timestamptz NOT NULL DEFAULT now(),
+ CHECK (phone ~ '^[+][1-9][0-9]{7,14}$' OR (phone='' AND NOT whatsapp AND NOT sms))
+);
+GRANT SELECT,INSERT,UPDATE ON freight.profiles TO deltex_freight_app;
+CREATE OR REPLACE VIEW freight.identities WITH (security_barrier=true) AS
+ SELECT u.document_id AS account,u.username,u.email,r.type AS kind
+ FROM public.up_users u JOIN public.up_users_role_lnk l ON l.user_id=u.id
+ JOIN public.up_roles r ON r.id=l.role_id
+ WHERE u.confirmed AND NOT u.blocked AND r.type IN ('staff','authenticated');
+
+REVOKE ALL ON freight.audit,freight.identities,freight.staff_access,freight.mail FROM deltex_freight_app;
+GRANT SELECT ON freight.identities TO deltex_freight_app;
+GRANT SELECT,INSERT ON freight.audit TO deltex_freight_app;
+GRANT SELECT,INSERT,UPDATE ON freight.staff_access,freight.mail TO deltex_freight_app;
+GRANT USAGE ON SCHEMA freight TO :"cms_user";
+GRANT SELECT ON freight.staff_access TO :"cms_user";
+
+-- Check the final role at commit, including when a pending user is confirmed later.
+CREATE OR REPLACE FUNCTION freight.account_ready() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE uid integer; person record;
+BEGIN
+ IF TG_TABLE_NAME='up_users' THEN uid=NEW.id; ELSE uid=NEW.user_id; END IF;
+ SELECT i.* INTO person FROM freight.identities i JOIN public.up_users u ON i.account=u.document_id WHERE u.id=uid;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ IF person.kind='authenticated' THEN
+   INSERT INTO freight.mail(id,recipient,kind,payload)
+   VALUES('welcome:'||person.account,person.email,'Welcome',jsonb_build_object('name',person.username,'account',person.account))
+   ON CONFLICT DO NOTHING;
+   IF FOUND THEN
+     INSERT INTO freight.audit(actor,role,action,entity) VALUES('Strapi','system','Customer account activated',person.account);
+   END IF;
+ END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION freight.account_ready() FROM PUBLIC;
+DROP TRIGGER IF EXISTS deltex_account ON public.up_users;
+CREATE CONSTRAINT TRIGGER deltex_account AFTER INSERT OR UPDATE OF confirmed,blocked ON public.up_users
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION freight.account_ready();
+DROP TRIGGER IF EXISTS deltex_membership ON public.up_users_role_lnk;
+CREATE CONSTRAINT TRIGGER deltex_membership AFTER INSERT OR UPDATE ON public.up_users_role_lnk
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION freight.account_ready();
+
+-- A removed or disabled staff identity must not inherit its old privileges on return.
+CREATE OR REPLACE FUNCTION freight.review_access() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE identity_key text;
+BEGIN
+ IF TG_TABLE_NAME='up_users' THEN identity_key:=OLD.document_id;
+ ELSE SELECT document_id INTO identity_key FROM public.up_users WHERE id=OLD.user_id; END IF;
+ IF NOT EXISTS (SELECT FROM freight.identities WHERE account=identity_key AND kind='staff') THEN
+   UPDATE freight.staff_access SET role='pending' WHERE account=identity_key AND role<>'pending';
+ END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION freight.review_access() FROM PUBLIC;
+DROP TRIGGER IF EXISTS deltex_review_user ON public.up_users;
+CREATE CONSTRAINT TRIGGER deltex_review_user AFTER UPDATE OR DELETE ON public.up_users
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION freight.review_access();
+DROP TRIGGER IF EXISTS deltex_review_member ON public.up_users_role_lnk;
+CREATE CONSTRAINT TRIGGER deltex_review_member AFTER UPDATE OR DELETE ON public.up_users_role_lnk
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION freight.review_access();
+
+-- Record only operational changes. Never copy passwords, guest codes or request bodies.
+CREATE OR REPLACE FUNCTION freight.log_change() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE
+ who text := coalesce(nullif(current_setting('deltex.actor',true),''),session_user);
+ scope text := coalesce(nullif(current_setting('deltex.role',true),''),'system');
+ title text; target text; changes jsonb; recipient_email text; event jsonb; msg jsonb;
+BEGIN
+ IF TG_TABLE_NAME='quotes' THEN
+   target:=NEW.ref;
+   event:=NEW.data->'history'->-1;
+   title:=event->>'title';
+   IF TG_OP='UPDATE' AND OLD.owner IS DISTINCT FROM NEW.owner THEN title:='Request linked'; END IF;
+   IF title='Booked' THEN title:='Quote confirmed'; END IF;
+   changes:=jsonb_build_object('previous',OLD.data->>'status','status',NEW.data->>'status','version',NEW.version,
+     'mode',NEW.data#>>'{cargo,mode}','totalUSD',NEW.data#>'{offer,total}','step',event->'step');
+   SELECT i.email INTO recipient_email FROM freight.identities i JOIN freight.profiles p USING(account)
+     WHERE i.account=NEW.owner AND i.kind='authenticated' AND p.email_consent=i.email;
+   IF NEW.owner IS NULL THEN recipient_email:=NEW.data->>'email'; END IF;
+   IF recipient_email IS NOT NULL AND NEW.ref NOT LIKE 'DEMO-%' THEN
+     msg:=jsonb_build_object('ref',NEW.ref,'account',NEW.owner,'mode',NEW.data#>>'{cargo,mode}',
+       'origin',NEW.data#>>'{cargo,origin}','destination',NEW.data#>>'{cargo,destination}',
+       'total',NEW.data#>'{offer,total}','transit',NEW.data#>>'{offer,transit}',
+       'number',NEW.data#>>'{tracking,number}','station',event->>'station','at',event->>'at');
+     INSERT INTO freight.mail(id,recipient,kind,payload) VALUES(NEW.ref||':'||NEW.version,recipient_email,title,msg);
+   END IF;
+ ELSIF TG_TABLE_NAME='profiles' THEN
+   title:='Account preferences saved'; target:=NEW.account;
+   changes:=jsonb_build_object('email',NEW.email_consent IS NOT NULL,'whatsapp',NEW.whatsapp,
+      'sms',NEW.sms,'version',NEW.version,'phoneChanged',coalesce(OLD.phone,'')<>NEW.phone);
+   UPDATE freight.mail SET suppressed=true WHERE sent IS NULL AND NOT suppressed AND kind<>'Welcome'
+     AND payload->>'account'=NEW.account AND recipient IS DISTINCT FROM NEW.email_consent;
+ ELSIF TG_TABLE_NAME='staff_access' THEN
+   title:='Staff access changed'; target:=NEW.account;
+   changes:=jsonb_build_object('previous',OLD.role,'assigned',NEW.role,'reason',current_setting('deltex.reason',true));
+ ELSIF TG_TABLE_NAME='rates' THEN
+   title:=CASE WHEN TG_OP='INSERT' THEN 'Route rate added' ELSE 'Route rate revised' END;
+   target:=NEW.id;
+   changes:=jsonb_build_object('mode',NEW.mode,'origin',NEW.origin,'destination',NEW.destination,'previous',OLD.price-'revision','new',NEW.price-'revision');
+ ELSE
+   title:=CASE WHEN TG_OP='INSERT' THEN 'Warehouse added' WHEN NEW.active THEN 'Warehouse activated' ELSE 'Warehouse deactivated' END;
+   target:=NEW.id;
+   changes:=jsonb_build_object('name',NEW.name,'market',NEW.market,'active',NEW.active);
+ END IF;
+ INSERT INTO freight.audit(actor,role,action,entity,details) VALUES(who,scope,title,target,jsonb_strip_nulls(changes));
+ RETURN NULL;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['quotes','warehouses','rates','staff_access','profiles'] LOOP
+   EXECUTE format('DROP TRIGGER IF EXISTS freight_change ON freight.%I',t);
+   EXECUTE format('CREATE TRIGGER freight_change AFTER INSERT OR UPDATE ON freight.%I FOR EACH ROW EXECUTE FUNCTION freight.log_change()',t);
+ END LOOP;
+END $$;

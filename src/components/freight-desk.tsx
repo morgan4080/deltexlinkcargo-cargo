@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { regions } from "@/lib/content";
 import {
@@ -15,6 +15,13 @@ import {
   milestones,
   usd,
 } from "@/lib/freight";
+import { can, roles, descriptions } from "@/lib/permissions";
+import { AuditLog } from "./audit-log";
+import { EmailLibrary } from "./email-library";
+import { Brand, Icon } from "./icon";
+import { signOut } from "@/app/login/actions";
+import { BackgroundRipple } from "./background-ripple";
+import Link from "next/link";
 import { updateDesk } from "@/app/freight-actions";
 import { ShipmentPlan } from "./shipment-plan";
 
@@ -395,7 +402,9 @@ function RecordView({
               </div>
             ))}
         </details>
-        {staff && status === "Requested" && <Offer q={q} desk={desk} />}
+        {can(desk.role, "offer") && status === "Requested" && (
+          <Offer q={q} desk={desk} />
+        )}
         {!staff && status === "Quoted" && (
           <div className="desk-row">
             <Action
@@ -406,7 +415,7 @@ function RecordView({
             <Action secondary kind="decline" quote={q} label="Decline quote" />
           </div>
         )}
-        {staff && status === "Confirmed" && tracking && (
+        {can(desk.role, "advance") && status === "Confirmed" && tracking && (
           <Action
             key={tracking.step}
             kind="advance"
@@ -447,76 +456,410 @@ function RecordView({
             </div>
           </Action>
         )}
-        {(status === "Requested" || (staff && status === "Quoted")) && (
+        {((!staff && status === "Requested") ||
+          (can(desk.role, "cancel") &&
+            ["Requested", "Quoted"].includes(status))) && (
           <Action kind="cancel" secondary label="Cancel request" quote={q} />
         )}
       </div>
     </details>
   );
 }
-export function FreightDesk({ desk, staff }: { desk: Desk; staff: boolean }) {
-  const [tab, setTab] = useState("Requests");
+
+type Legacy = {
+  reference: string;
+  origin: string;
+  destination: string;
+  status: string;
+  expectedDelivery: string | null;
+};
+const sections = {
+  Overview: "overview",
+  "Quote requests": "customs",
+  Shipments: "Road",
+  History: "clock",
+  "Add a guest request": "plus",
+  Warehouses: "storage",
+  "Route rates": "swap",
+  "Team access": "people",
+  "Audit trail": "customs",
+  "Customer emails": "envelope",
+} as const;
+type Panel = keyof typeof sections;
+function Team({ desk, accountId }: { desk: Desk; accountId: string }) {
+  return (
+    <>
+      <h2>Team access</h2>
+      <p>
+        Assign roles to confirmed staff accounts. Changes apply on the next
+        request.
+      </p>
+      {desk.members.map((m) => (
+        <details key={m.account} className="log-entry">
+          <summary>
+            <strong>
+              {m.username}
+              {m.account === accountId ? " (you)" : ""}
+            </strong>
+            <span>{m.role}</span>
+          </summary>
+          <p>{descriptions[m.role]}</p>
+          {m.account !== accountId && (
+            <Action kind="assign" label="Save access">
+              <input type="hidden" name="account" value={m.account} />
+              <div className="desk-fields">
+                <label>
+                  New role
+                  <select name="role" defaultValue={m.role}>
+                    {roles.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Reason for change
+                  <input name="reason" required maxLength={300} />
+                </label>
+              </div>
+            </Action>
+          )}
+        </details>
+      ))}
+      <h3>Role permissions</h3>
+      {roles.map((r) => (
+        <div className="desk-row" key={r}>
+          <b>{r}</b>
+          <small>{descriptions[r]}</small>
+        </div>
+      ))}
+    </>
+  );
+}
+export function FreightDesk({
+  desk,
+  staff,
+  username,
+  accountId,
+  legacy,
+}: {
+  desk: Desk;
+  staff: boolean;
+  username: string;
+  accountId: string;
+  legacy: Legacy[];
+}) {
+  const [tab, setTab] = useState<Panel>("Overview");
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
   const [pending, start] = useTransition();
+  const [reload, refreshLog] = useState(0);
+  const drawer = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const matches = desk.quotes.filter((q) =>
-    [q.ref, q.body, q.status, q.tracking?.number, q.offer?.from, q.offer?.to]
+  const role = desk.role;
+  const tabs: Panel[] = ["Overview"];
+  if (role !== "pending") {
+    if (role !== "warehouse") tabs.push("Quote requests");
+    tabs.push("Shipments", "History");
+    if (!staff) tabs.push("Add a guest request");
+    if (can(role, "warehouse")) tabs.push("Warehouses");
+    if (can(role, "rate")) tabs.push("Route rates");
+    if (can(role, "assign")) tabs.push("Team access");
+    if (can(role, "audit")) tabs.push("Audit trail", "Customer emails");
+  }
+  const panel = tabs.includes(tab) ? tab : "Overview";
+  const go = (name: Panel, filter = "") => {
+    drawer.current?.close();
+    setTab(name);
+    setStatus(filter);
+    setQuery("");
+    window.scrollTo({ top: 0 });
+  };
+  const statuses: Quote["status"][] =
+    panel === "Quote requests"
+      ? ["Requested", "Quoted"]
+      : panel === "Shipments"
+        ? ["Confirmed"]
+        : panel === "History"
+          ? ["Completed", "Cancelled", "Declined"]
+          : [
+              "Requested",
+              "Quoted",
+              "Confirmed",
+              "Completed",
+              "Cancelled",
+              "Declined",
+            ];
+  const needle = query.trim().toLowerCase();
+  const matches = desk.quotes.filter(
+    (q) =>
+      statuses.includes(q.status) &&
+      (!status || status === q.status) &&
+      [
+        q.ref,
+        q.body,
+        q.status,
+        q.tracking?.number,
+        q.tracking?.leg,
+        q.offer?.from,
+        q.offer?.to,
+        q.history.at(-1)?.title,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
+  );
+  const cards: [string, Quote["status"], Panel][] = [
+    ["New requests", "Requested", "Quote requests"],
+    [
+      staff ? "Awaiting customer" : "Ready to review",
+      "Quoted",
+      "Quote requests",
+    ],
+    ["In progress", "Confirmed", "Shipments"],
+    ["Completed", "Completed", "History"],
+  ];
+  const selectable = cards.filter(([, , name]) => tabs.includes(name));
+  const filteredLegacy = legacy.filter((l) =>
+    [l.reference, l.origin, l.destination, l.status]
       .join(" ")
       .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+      .includes(needle),
   );
+  const area = staff ? "Staff workspace" : "Customer portal";
   return (
-    <div className="freight-desk">
-      <div className="desk-tabs">
-        {(staff
-          ? ["Requests", "Warehouses", "Route rates"]
-          : ["Requests", "Add a guest request"]
-        ).map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t}
+    <>
+      <div className="workspace-top">
+        <div className="workspace-width">
+          <button
+            className="menu-trigger"
+            aria-label="Open navigation"
+            aria-haspopup="dialog"
+            aria-controls="workspace-menu"
+            onClick={() => drawer.current?.showModal()}
+          >
+            <Icon name="hamburger" />
           </button>
-        ))}
-        <button
-          onClick={() => start(() => router.refresh())}
-          disabled={pending}
-        >
-          {pending ? "Refreshing…" : "Refresh ↻"}
-        </button>
+          <Brand />
+          <Link
+            href="/account"
+            className="account-name"
+            aria-label={"Manage account for " + username}
+          >
+            <b>{username.slice(0, 1).toUpperCase()}</b>
+            <span>
+              {username}
+              <small>{role ?? "Customer"}</small>
+            </span>
+          </Link>
+        </div>
       </div>
-      {tab === "Warehouses" ? (
-        <Warehouses items={desk.warehouses} />
-      ) : tab === "Route rates" ? (
-        <Rates items={desk.warehouses} rates={desk.rates} />
-      ) : tab === "Add a guest request" ? (
-        <Action kind="claim" label="Add to my requests">
-          <label>
-            Private code from your submission receipt
-            <input name="code" autoComplete="off" required />
-          </label>
-        </Action>
-      ) : (
-        <>
-          <label>
-            Search {desk.quotes.length} requests
-            <input
-              type="search"
-              placeholder="Reference, route, cargo or status"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          {matches.map((q) => (
-            <RecordView key={q.ref} q={q} desk={desk} staff={staff} />
-          ))}
-          {!matches.length && (
-            <p>
-              {query
-                ? "No matching requests."
-                : "New quote requests will appear here."}
-            </p>
+      <dialog
+        ref={drawer}
+        id="workspace-menu"
+        aria-label={area + " navigation"}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) drawer.current?.close();
+        }}
+      >
+        <div className="menu-content">
+          <div className="row">
+            <strong>{area}</strong>
+            <button
+              aria-label="Close menu"
+              onClick={() => drawer.current?.close()}
+            >
+              <Icon name="x" />
+            </button>
+          </div>
+          <nav aria-label="Workspace">
+            {tabs.map((name) => (
+              <button
+                key={name}
+                aria-current={panel === name ? "page" : undefined}
+                onClick={() => go(name)}
+              >
+                <Icon name={sections[name]} />
+                {name}
+              </button>
+            ))}
+          </nav>
+          <div className="menu-bottom">
+            <Link href="/account">
+              My account <Icon name="people" />
+            </Link>
+            <Link href="/">
+              Visit website <Icon name="diagonal" />
+            </Link>
+            <form action={signOut}>
+              <button>
+                Sign out <Icon name="arrow" />
+              </button>
+            </form>
+          </div>
+        </div>
+      </dialog>
+      <div className="workspace-hero hero">
+        <BackgroundRipple />
+        <div className="workspace-width">
+          <div>
+            <div className="tag">{area}</div>
+            <h1>
+              {panel === "Overview" ? (
+                <>
+                  {staff ? "Operations" : "My freight"}{" "}
+                  <em>{staff ? "desk" : "overview"}</em>
+                </>
+              ) : (
+                <em>{panel}</em>
+              )}
+            </h1>
+          </div>
+          <div className="workspace-actions">
+            {!staff && (
+              <Link href="/#route">
+                <Icon name="plus" /> Request a quote
+              </Link>
+            )}
+            <button
+              aria-label="Refresh workspace"
+              disabled={pending}
+              onClick={() =>
+                start(() => {
+                  router.refresh();
+                  refreshLog((n) => n + 1);
+                })
+              }
+            >
+              <Icon name="refresh" />
+              {pending ? "Updating" : "Refresh"}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="workspace-width workspace-main">
+        {panel === "Overview" && role !== "pending" && (
+          <div className="workspace-counts">
+            {selectable.map(([label, key, name]) => (
+              <button key={key} onClick={() => go(name, key)}>
+                <span>
+                  {label}
+                  <Icon name="diagonal" />
+                </span>
+                <strong>
+                  {desk.quotes.filter((q) => q.status === key).length}
+                </strong>
+              </button>
+            ))}
+          </div>
+        )}
+        <section className="account-card records freight-desk">
+          {role === "pending" ? (
+            <>
+              <h2>Access pending</h2>
+              <p>Ask a Deltex administrator to assign your staff role.</p>
+            </>
+          ) : panel === "Warehouses" ? (
+            <Warehouses items={desk.warehouses} />
+          ) : panel === "Route rates" ? (
+            <Rates items={desk.warehouses} rates={desk.rates} />
+          ) : panel === "Team access" ? (
+            <Team desk={desk} accountId={accountId} />
+          ) : panel === "Audit trail" ? (
+            <AuditLog queues={desk.queues} key={reload} />
+          ) : panel === "Customer emails" ? (
+            <EmailLibrary queues={desk.queues} />
+          ) : panel === "Add a guest request" ? (
+            <>
+              <h2>Link your request</h2>
+              <p>Enter the single-use code from your original receipt.</p>
+              <Action kind="claim" label="Add to my requests">
+                <label>
+                  Private code
+                  <input name="code" required autoComplete="off" />
+                </label>
+              </Action>
+            </>
+          ) : (
+            <>
+              <div className="list-heading">
+                <h2>
+                  {panel === "Overview" ? "Freight activity" : panel}{" "}
+                  <span>{matches.length}</span>
+                </h2>
+                <div className="desk-filters">
+                  <label>
+                    <Icon name="search" />
+                    <input
+                      type="search"
+                      aria-label="Search requests"
+                      placeholder="Reference, route or AWB"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <select
+                    aria-label="Filter by status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="">All statuses</option>
+                    {statuses.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {matches.map((q) => (
+                <RecordView key={q.ref} q={q} desk={desk} staff={staff} />
+              ))}
+              {!matches.length && (
+                <div className="workspace-empty">
+                  <Icon name="Specialist" />
+                  <h3>
+                    {query || status
+                      ? "No matching requests"
+                      : "No records yet"}
+                  </h3>
+                  <p>
+                    {query || status
+                      ? "Change your search or clear the status filter."
+                      : staff
+                        ? "New items will appear here as requests progress."
+                        : "Submit a quote request to start tracking your cargo."}
+                  </p>
+                  {!staff && (
+                    <button
+                      className="link"
+                      onClick={() => go("Add a guest request")}
+                    >
+                      Add a guest request <Icon name="arrow" />
+                    </button>
+                  )}
+                </div>
+              )}
+              {(panel === "Overview" || panel === "Shipments") &&
+                !status &&
+                filteredLegacy.length > 0 && (
+                  <>
+                    <h3>Other shipments</h3>
+                    {filteredLegacy.map((l) => (
+                      <article key={l.reference}>
+                        <strong>{l.reference}</strong>
+                        <span>
+                          {l.origin} → {l.destination}
+                        </span>
+                        <span>{l.status}</span>
+                        <small>
+                          {l.expectedDelivery || "Delivery date pending"}
+                        </small>
+                      </article>
+                    ))}
+                  </>
+                )}
+            </>
           )}
-        </>
-      )}
-    </div>
+        </section>
+      </div>
+    </>
   );
 }

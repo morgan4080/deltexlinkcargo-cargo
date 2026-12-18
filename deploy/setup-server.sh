@@ -46,6 +46,7 @@ install -d -m 0750 -o root -g "$service_user" "$base" "$base/releases" "$config"
 install -d -m 0750 -o "$service_user" -g "$service_user" "$base/uploads" "$base/build-home"
 install -d -m 0700 -o root -g root "$base/staging" "$base/backups"
 install -o root -g root -m 0755 "$script_dir/production-deploy.sh" /usr/local/sbin/deltexlinkcargo-deploy
+install -o root -g root -m 0600 "$script_dir/operations.sql" "$config/operations.sql"
 
 for service in web cms; do
   install -m 0644 "$script_dir/systemd/deltexlinkcargo-$service.service" /etc/systemd/system/

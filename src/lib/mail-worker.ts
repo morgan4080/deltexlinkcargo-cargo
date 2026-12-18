@@ -1,0 +1,76 @@
+import "server-only";
+import { db } from "./operations";
+import { customerEmail, type CustomerMail } from "./customer-email";
+import { deliver } from "./mail";
+import { createHash } from "node:crypto";
+export async function dispatchBatch() {
+  // Lease a message at a time. Multiple workers may share the database.
+  for (let n = 0; n < 15; n++) {
+    const row = (
+      await db()
+        .query<CustomerMail>(`UPDATE freight.mail SET attempts=attempts+1,available=now()+interval '2 minutes'
+ WHERE id=(SELECT m.id FROM freight.mail m WHERE m.sent IS NULL AND NOT m.suppressed AND m.attempts<6 AND m.available<=now()
+ AND NOT EXISTS(SELECT FROM freight.mail prev WHERE prev.payload->>'ref'=m.payload->>'ref' AND prev.created<m.created AND prev.sent IS NULL AND NOT prev.suppressed AND prev.attempts<6)
+ ORDER BY m.created LIMIT 1 FOR UPDATE SKIP LOCKED)
+ RETURNING id,recipient,kind,payload`)
+    ).rows[0];
+    if (!row) return;
+    try {
+      if (row.payload.account) {
+        const current = await db().query(
+          `SELECT 1 FROM freight.identities i LEFT JOIN freight.profiles p USING(account)
+           WHERE i.account=$1 AND i.email=$2 AND i.kind='authenticated'
+           AND ($3='Welcome' OR p.email_consent=i.email)`,
+          [row.payload.account, row.recipient, row.kind],
+        );
+        if (!current.rowCount) {
+          await db().query(
+            "UPDATE freight.mail SET suppressed=true WHERE id=$1",
+            [row.id],
+          );
+          continue;
+        }
+      }
+      const body = customerEmail(
+        row,
+        process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
+      );
+      await deliver(
+        { to: [row.recipient], ...body },
+        createHash("sha256")
+          .update("deltex:" + row.id)
+          .digest("hex"),
+      );
+      await db().query(
+        "UPDATE freight.mail SET sent=now(),failure=NULL WHERE id=$1",
+        [row.id],
+      );
+    } catch {
+      await db().query(
+        "UPDATE freight.mail SET failure='Delivery unavailable',available=now()+interval '1 minute'*power(2,attempts) WHERE id=$1",
+        [row.id],
+      );
+    }
+  }
+}
+export function startWorker() {
+  if (
+    !process.env.RESEND_API_KEY ||
+    !process.env.MAIL_FROM ||
+    !process.env.FREIGHT_DATABASE_URL
+  )
+    return;
+  const state = globalThis as typeof globalThis & { deltexMailer?: boolean };
+  if (state.deltexMailer) return;
+  state.deltexMailer = true;
+  const poll = async () => {
+    try {
+      await dispatchBatch();
+    } catch {
+      console.error("Deltex mail queue is unavailable");
+    } finally {
+      setTimeout(poll, 15000).unref();
+    }
+  };
+  void poll();
+}

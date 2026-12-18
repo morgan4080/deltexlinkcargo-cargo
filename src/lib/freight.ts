@@ -1,3 +1,4 @@
+import { roles, type Member, type Role } from "./permissions";
 import { z } from "zod";
 import { regions } from "./content";
 
@@ -154,6 +155,12 @@ export type Quote = {
 };
 const station = z.string().trim().max(12).toUpperCase().optional();
 export const actionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("assign"),
+    account: short,
+    role: z.enum(roles),
+    reason: short,
+  }),
   z.object({ action: z.literal("warehouse"), ...warehouseSchema.shape }),
   z.object({
     action: z.literal("availability"),
@@ -180,4 +187,16 @@ export const actionSchema = z.discriminatedUnion("action", [
     note: short,
   }),
 ]);
-export type Desk = { quotes: Quote[]; warehouses: Warehouse[]; rates: Rate[] };
+export type Desk = {
+  role: Role | null;
+  members: Member[];
+  queues: {
+    pending: number;
+    failed: number;
+    sent: number;
+    enabled: boolean;
+  } | null;
+  quotes: Quote[];
+  warehouses: Warehouse[];
+  rates: Rate[];
+};

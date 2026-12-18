@@ -92,7 +92,7 @@ jobs:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '169.58.80.2' }}
         run: |
           domain=deltexlinkcargo.com
-          for path in / /login /services/air-freight; do
+          for path in / /login /services/air-freight /account /portal /staff; do
             curl --fail --silent --show-error --max-time 20 --resolve "$domain:443:$DEPLOY_HOST" "https://$domain$path" -o /dev/null
             curl --fail --silent --show-error --max-time 20 --retry 3 "https://$domain$path" -o /dev/null
           done

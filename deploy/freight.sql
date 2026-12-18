@@ -15,4 +15,4 @@ CREATE TABLE IF NOT EXISTS freight.quotes(
 );
 CREATE INDEX IF NOT EXISTS by_owner ON freight.quotes(owner,updated DESC);
 GRANT USAGE ON SCHEMA freight TO deltex_freight_app;
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA freight TO deltex_freight_app;
+GRANT SELECT, INSERT, UPDATE ON freight.warehouses, freight.rates, freight.quotes TO deltex_freight_app;

@@ -292,7 +292,9 @@ export function ShipmentProvider({
                   </code>
                 </p>
               )}
-              {!p.receipt.mailed && (
+              {p.receipt.mailed ? (
+                <small>Confirmation email queued.</small>
+              ) : (
                 <small>
                   Saved in the portal. No confirmation email was sent.
                 </small>

@@ -24,6 +24,8 @@ Run `npm run cms:dev` and `npm run dev` in separate terminals. For a built CMS r
 
 ## Freight portal
 
+Read the [digital service review](docs/digital-service-review.md) for the KITH comparison, current coverage and prioritised customer needs.
+
 On a fresh local installation, run `node scripts/setup-freight.mjs` after CMS setup with PGUSER and PGPASSWORD set for a local PostgreSQL administrator. This creates the freight schema and a separate runtime role, then appends FREIGHT_DATABASE_URL to the ignored root .env.local. Keep that credential private. Rebuild the CMS after controller changes. The authenticated workspace supplies the stable Strapi user document ID. Next.js uses it for ownership checks. Existing CMS shipments remain separate.
 
 1. In Staff → Warehouses, add locations in the supported markets. Disabling a location removes its lanes from future offers.
@@ -31,6 +33,34 @@ On a fresh local installation, run `node scripts/setup-freight.mjs` after CMS se
 3. Submit a request while signed in or save the private one-time code and redeem it in the customer portal. A reference or matching email alone grants no access.
 4. Staff select a lane, enter scope and transit time, then issue the offer. Review the route against the requested addresses. The customer can confirm or decline. Refresh to see the latest changes.
 5. Confirmation creates the booking. Staff record the carrier reference and advance events in sequence. Times are recorded in UTC. The tracker represents the entire consignment. Events are entered manually.
+
+### Staff permissions and customer messages
+
+Start Strapi once so its PostgreSQL user and role tables exist. Create the first confirmed Staff user in Strapi. After freight setup, use local PostgreSQL administrator credentials in PGUSER and PGPASSWORD to run `npm run setup:operations -- dev-staff` for the development account. Substitute the appropriate username for another local installation. This creates the access table, account view, event triggers, audit trail and email queue. The optional username bootstraps an administrator only when none exists. Restart Strapi and Next.js after setup.
+
+Use the hamburger menu in Staff → Team access to assign further roles. New staff start pending. Only administrators manage assignments, and nobody can change their own role. Every change requires a reason. Operations handles commercial and shipment actions, pricing maintains rates and issues offers, warehouse handles facilities and booked freight, support reads requests, and auditors read records and the audit trail. Administrators, operations and auditors can inspect the audit trail and preview messages. Customer access remains tied to the Strapi identity. The role matrix is in `src/lib/permissions.ts`.
+
+For existing production hosts, a database administrator must run the updated trusted provisioning scripts before releasing this version. Back up the database first. The production setup installs the schema with the CMS role deltexlinkcargo_cms. The new release helper waits for Strapi on first installation before applying the trusted SQL file. Use the database administrator connection to provision the first approved administrator after checking the staff identity. Replace the example username with the verified staff username.
+
+```sql
+INSERT INTO freight.staff_access(account,role)
+SELECT account,'administrator' FROM freight.identities
+WHERE username='REPLACE_WITH_APPROVED_STAFF_USERNAME' AND kind='staff'
+AND NOT EXISTS (SELECT FROM freight.staff_access WHERE role='administrator')
+ON CONFLICT DO NOTHING;
+```
+
+The audit table is append-only for the application role. Administrators of the database retain database privileges. Audit filters and event dates use UTC. Changes to quote data, rates, warehouses and staff assignments write history in the same transaction. Old records are not backfilled.
+
+Newly confirmed customers receive a welcome email. Quote confirmation includes booking. Other messages cover submission, linking, offers, cancellation, decline and each freight, warehousing or customs milestone. The customer recipient is resolved from the account. Guest messages omit pricing, cargo and private claim codes. The worker runs in the persistent Next.js Node process. Configure RESEND_API_KEY, MAIL_FROM and PORTAL_ORIGIN, then restart. QUOTE_TO enables staff copies and CONTACT_TO enables commercial inquiries. Review any queued messages before enabling live delivery. Without credentials, messages stay queued. The worker retries failures up to six total attempts and uses a stable provider idempotency key. Sent means the provider accepted the message. Inspect failed records in freight.mail before retrying. Establish a retention policy for message and audit data.
+
+Run `npm run verify:operations` using local PostgreSQL administrator credentials after setup. It uses a temporary local database, simulated email delivery and the development runtime role. The checks cover RBAC, audit filters, lifecycle transitions, email rendering and retries.
+
+### Account settings and consent
+
+The top-right profile and the menu link to `/account` for customers and staff. Users can change their display name, company, job title and international mobile number. Strapi retains control of the login username and email. Profile saves use the current session and reject stale edits. Reapply `deploy/operations.sql` through the setup instructions above before upgrading an existing installation.
+
+WhatsApp, email and SMS are independent opt-ins, initially off. Changing the mobile number in the form resets both phone choices. WhatsApp and SMS preferences are stored only. There is no delivery integration for either channel yet. Customer quote and shipment emails require consent for the current sign-in email. Withdrawing consent suppresses pending lifecycle emails. Account welcome messages, guest requests and internal staff copies are separate. Audit events capture the account ID, time, preferences and whether the phone changed, without recording the number.
 
 ### Local portal samples
 

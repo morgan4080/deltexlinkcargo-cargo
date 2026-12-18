@@ -7,6 +7,8 @@
     "cms:build": "npm --prefix cms run build",
     "cms:start": "npm --prefix cms start",
     "seed:freight": "tsx --env-file=.env.local --env-file=.env.portal-development scripts/seed-freight.ts",
+    "setup:operations": "node scripts/setup-operations.mjs",
+    "verify:operations": "node --conditions=react-server --import tsx --env-file=.env.local scripts/verify-operations.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

@@ -1,4 +1,5 @@
 "use server";
+import { sessionAudit } from "@/lib/operations";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { authenticate, sessionName, workspace } from "@/lib/access";
@@ -22,6 +23,7 @@ export async function signIn(_: string, data: FormData) {
       return "Check your sign-in details or contact your account administrator.";
     if ((account.role === "staff") !== staff)
       return "This account belongs to the other sign-in area. Switch below to continue.";
+    await sessionAudit(account, "Sign in");
   } catch {
     return "Sign-in is temporarily unavailable. Please try again.";
   }
@@ -37,6 +39,8 @@ export async function signIn(_: string, data: FormData) {
   redirect(staff ? "/staff" : "/portal");
 }
 export async function signOut() {
+  const account = await workspace().catch(() => null);
+  if (account) await sessionAudit(account, "Sign out").catch(() => undefined);
   (await cookies()).delete(sessionName);
   redirect("/");
 }
