@@ -1,9 +1,9 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { cities, regions, services, type ServiceRequest } from "@/lib/content";
+import { services, type ServiceRequest } from "@/lib/content";
+import { LocationField } from "./location-field";
 import { Icon } from "./icon";
 import { useShipment } from "./shipment";
-const places = [...cities, ...regions.slice(0, 3).flatMap((r) => [...r[1]])];
 export function RouteForm({
   request,
   children,
@@ -30,6 +30,19 @@ export function RouteForm({
       className="quote"
       id="route"
       autoComplete="off"
+      onMouseDownCapture={(event) => {
+        // Keep the suggestions in place until the pressed button receives its click.
+        if (
+          event.target instanceof Element &&
+          event.target.closest("button") &&
+          event.currentTarget.querySelector(".location-field input:focus")
+        )
+          event.preventDefault();
+      }}
+      onClickCapture={(event) => {
+        if (event.target instanceof Element)
+          event.target.closest("button")?.focus();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         clear();
@@ -103,23 +116,16 @@ export function RouteForm({
       {!request?.inputs && (
         <div className="pair">
           {(["origin", "destination"] as const).map((key) => (
-            <label key={key} className="place">
-              <Icon name={key} />
-              {key === "origin" ? "Origin" : "Destination"}
-              <input
-                name={key}
-                list="places"
-                required
-                placeholder="City, port or airport"
-                value={route[key]}
-                aria-invalid={invalid === key}
-                aria-describedby="route-status"
-                onChange={(event) => {
-                  clear();
-                  setRoute({ ...route, [key]: event.target.value });
-                }}
-              />
-            </label>
+            <LocationField
+              key={key}
+              name={key}
+              value={route[key]}
+              invalid={invalid === key}
+              onChange={(value) => {
+                clear();
+                setRoute({ ...route, [key]: value });
+              }}
+            />
           ))}
           <button
             className="swap"
@@ -149,11 +155,6 @@ export function RouteForm({
         <Icon name="clock" />
         Quote response within two business hours
       </div>
-      <datalist id="places">
-        {places.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
     </form>
   );
 }

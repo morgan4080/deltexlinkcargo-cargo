@@ -5,6 +5,7 @@
   --ink: #10132b;
   --mist: #f4f5fc;
   --iris: #4b42e8;
+  --scarlet: #f33525;
   --lilac: #b7bbff;
   --muted: #545972;
   --steel: #80859e;
@@ -32,12 +33,24 @@ body {
   overflow: hidden;
 }
 .hero:before,
+.background-ripple,
 .hero:after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: -1;
+}
+.background-ripple {
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.background-ripple[data-active] {
+  visibility: visible;
+}
+.hero:has(> .background-ripple[data-active]):after {
+  visibility: hidden;
 }
 .hero:before {
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
@@ -128,11 +141,8 @@ article {
   content: "";
   width: 36px;
   height: 10px;
-  background: repeating-linear-gradient(
-    115deg,
-    currentColor 0 2px,
-    transparent 2px 6px
-  );
+  background: linear-gradient(115deg, var(--scarlet) 12px, currentColor 12px);
+  mask: repeating-linear-gradient(115deg, transparent 0 2px, #000 2px 4px, transparent 4px 6px);
 }
 h1,
 h2,
@@ -154,6 +164,34 @@ em {
     serif;
   letter-spacing: -0.045em;
   color: var(--lilac);
+}
+.delivery {
+  position: relative;
+  width: fit-content;
+  padding-bottom: 0.1em;
+}
+.delivery svg {
+  position: absolute;
+  bottom: -0.09em;
+  overflow: hidden;
+  left: 0;
+  width: 100%;
+  height: 0.2em;
+  fill: none;
+  stroke: var(--scarlet);
+  stroke-width: 4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .delivery path {
+    animation: delivery-wave 3s linear infinite;
+  }
+}
+@keyframes delivery-wave {
+  to {
+    transform: translateX(120px);
+  }
 }
 h1 em {
   display: block;
@@ -402,8 +440,16 @@ output.error:not(:empty) {
   border-color: #b32f31;
 }
 .mist {
+  position: relative;
+  isolation: isolate;
   padding: 68px 0 84px;
   background: radial-gradient(#10132b19 0.8px, transparent 1px) 0 0/16px 16px;
+}
+.mist:has(> .background-ripple[data-active]) {
+  background-image: none;
+}
+#about:has(> .background-ripple[data-active]) .chart {
+  visibility: hidden;
 }
 .mist em {
   color: var(--iris);
@@ -697,6 +743,7 @@ article p {
 }
 .explore svg {
   width: 18px;
+  color: var(--scarlet);
 }
 .gallery {
   position: absolute;
@@ -891,8 +938,10 @@ li:before {
   background: var(--ink);
   border-radius: 50%;
 }
-li:last-child:before {
-  background: var(--lilac);
+#about li:last-child:before {
+  background: var(--scarlet);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--scarlet);
 }
 li h3 {
   margin-bottom: 10px;
@@ -928,7 +977,7 @@ summary:after {
   font-size: 26px;
   color: var(--iris);
 }
-details[open] summary:after {
+details[open] > summary:after {
   content: "−";
 }
 details p,
@@ -1087,6 +1136,9 @@ aside,
   border-radius: 16px;
   overflow-wrap: anywhere;
 }
+.review .link + .link {
+  margin-left: 16px;
+}
 aside {
   position: sticky;
   top: 94px;
@@ -1236,7 +1288,8 @@ dialog a:hover {
   .hero {
     background: linear-gradient(#10132b, #292761 70%, #10132b);
   }
-  .hero:after {
+  .hero:after,
+  .hero > .background-ripple {
     opacity: 0.5;
   }
   .help {
@@ -1364,4 +1417,47 @@ dialog a:focus-visible {
 }
 #service-list a:hover {
   color: var(--iris);
+}
+.location-field {
+  position: relative;
+  min-width: 0;
+}
+.place-menu {
+  position: relative;
+  z-index: 3;
+  background: white;
+  border: 1px solid #dfe1ef;
+  border-radius: 14px;
+  margin-top: 6px;
+  box-shadow: 0 8px 24px #10132b16;
+  text-align: left;
+}
+.place-menu [role="listbox"] {
+  max-height: 200px;
+  overflow: auto;
+}
+.place-menu [role="option"] {
+  cursor: pointer;
+  padding: 12px 16px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
+.place-menu [role="option"]:hover,
+.place-menu [aria-selected="true"] {
+  background: var(--mist);
+  color: var(--iris);
+}
+.place-menu small {
+  display: block;
+  padding: 8px 16px;
+  font:
+    normal 13px Arial,
+    sans-serif;
+  color: #5e5e5e;
+  text-align: right;
+}
+.pair:has(.place-menu) .swap {
+  top: 51px;
+  z-index: 4;
 }

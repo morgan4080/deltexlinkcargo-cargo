@@ -1,4 +1,5 @@
 "use client";
+import { BackgroundRipple } from "@/components/background-ripple";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { services, regions } from "@/lib/content";
@@ -92,6 +93,7 @@ export function Header() {
             About
           </Link>
           <button onClick={() => open({ kind: "contact" })}>Contact</button>
+          <Link href="/portal">Portal</Link>
         </nav>
         <div className="actions">
           <QuoteLink className="outline">
@@ -141,6 +143,7 @@ export function Directory() {
 
   return (
     <section className="mist" id="destinations">
+      <BackgroundRipple variant="mist" />
       <div className="wrap">
         <div className="tag">Trade lanes</div>
         <div className="row">

@@ -39,6 +39,10 @@
 .crumb {
   color: var(--lilac);
 }
+.crumb span {
+  color: var(--scarlet);
+  font-weight: 700;
+}
 .crumb a {
   font-size: 15px;
 }

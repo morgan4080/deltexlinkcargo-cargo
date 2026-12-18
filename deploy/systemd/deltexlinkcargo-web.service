@@ -1,0 +1,22 @@
+[Unit]
+Description=Deltex Link Cargo Next.js website
+After=network-online.target deltexlinkcargo-cms.service
+Wants=network-online.target deltexlinkcargo-cms.service
+
+[Service]
+Type=simple
+User=deltexlinkcargo
+Group=deltexlinkcargo
+WorkingDirectory=/srv/deltexlinkcargo/current
+EnvironmentFile=/etc/deltexlinkcargo/web.env
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/opt/node/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3107
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

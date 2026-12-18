@@ -1,3 +1,4 @@
+import { BackgroundRipple } from "@/components/background-ripple";
 import Image from "next/image";
 import handling from "../../assets/handling.jpg";
 import terminal from "../../assets/terminal.jpg";
@@ -37,7 +38,17 @@ export default function Home() {
             <div className="tag">International freight forwarding</div>
             <h1>
               One contact <br />
-              from pickup <em>to delivery.</em>
+              from pickup{" "}
+              <em className="delivery">
+                to delivery.
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 360 18"
+                  preserveAspectRatio="none"
+                >
+                  <path d="M-120 9 Q-90 1 -60 9 T0 9 T60 9 T120 9 T180 9 T240 9 T300 9 T360 9" />
+                </svg>
+              </em>
             </h1>
             <p>
               We coordinate air, sea and road freight between Africa, the Middle
@@ -73,6 +84,7 @@ export default function Home() {
         <Directory />
         <section id="about">
           <Contours />
+          <BackgroundRipple variant="contours" />
           <div className="wrap">
             <div className="tag">About Deltex Link Cargo</div>
             <h2>
@@ -140,6 +152,7 @@ export default function Home() {
           </div>
         </section>
         <section className="mist closing">
+          <BackgroundRipple variant="mist" />
           <div className="wrap row">
             <h2>
               Have your shipment details <em>ready?</em>

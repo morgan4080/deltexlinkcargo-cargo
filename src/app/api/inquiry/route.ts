@@ -1,11 +1,14 @@
 import { inquiry, publicConfig, sendInquiry } from "@/lib/mail";
+import { receive } from "@/lib/freight-store";
+import { requestSchema } from "@/lib/freight";
 const attempts = new Map<string, number>();
 let expires = 0;
 function limited(request: Request) {
-  // Vercel supplies the client IP. Do not trust unverified forwarded headers elsewhere.
-  const ip = process.env.VERCEL
-    ? (request.headers.get("x-real-ip") ?? "unknown")
-    : "local";
+  // Only trust the IP when the edge overwrites it.
+  const ip =
+    process.env.VERCEL || process.env.TRUST_NGINX === "true"
+      ? (request.headers.get("x-real-ip") ?? "unknown")
+      : "local";
   const now = Date.now();
   if (now >= expires) {
     expires = now + 60000;
@@ -39,6 +42,36 @@ export async function POST(request: Request) {
     input = JSON.parse(raw + decoder.decode());
   } catch {
     return fail(400);
+  }
+  if (
+    typeof input === "object" &&
+    input &&
+    "key" in input &&
+    input.key === "quote"
+  ) {
+    const parsed = requestSchema.safeParse(input);
+    if (!parsed.success) return fail(400);
+    try {
+      const receipt = await receive(parsed.data);
+      let mailed = false;
+      if (publicConfig().quote) {
+        const { email, body } = parsed.data;
+        mailed = await sendInquiry({
+          key: "quote",
+          email,
+          body: receipt.ref + "\n" + body,
+        }).then(
+          () => true,
+          () => false,
+        );
+      }
+      return Response.json(
+        { ok: true, ...receipt, mailed },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    } catch {
+      return fail(503);
+    }
   }
   const parsed = inquiry.safeParse(input);
   if (!parsed.success) return fail(400);

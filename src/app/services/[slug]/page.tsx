@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Shell } from "@/components/shell";
 import { Icon } from "@/components/icon";
+import { BackgroundRipple } from "@/components/background-ripple";
 import { QuoteLink } from "@/components/shipment";
 import { ServicePlanner } from "@/components/service-planner";
 import { services } from "@/lib/content";
@@ -92,6 +93,7 @@ export default async function ServicePage({ params }: Props) {
     <Shell>
       <main className="service-page">
         <section className="hero service-hero">
+          <BackgroundRipple />
           <div className="wrap">
             <div className="service-lead">
               <div className="crumb">
@@ -167,6 +169,7 @@ export default async function ServicePage({ params }: Props) {
           </div>
         </section>
         <section className="mist related">
+          <BackgroundRipple variant="mist" />
           <div className="wrap">
             <div className="tag">Related services</div>
             <div>

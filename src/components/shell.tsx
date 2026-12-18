@@ -31,6 +31,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div>
               <h3>Company</h3>
               <Link href="/#about">About us</Link>
+              <Link href="/portal">Customer portal</Link>
+              <Link href="/staff">Staff sign in</Link>
               <ContactButton /> <QuoteLink>Request a quote</QuoteLink>
               <Direct config={config} />
             </div>

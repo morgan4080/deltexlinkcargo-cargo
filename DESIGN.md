@@ -64,11 +64,14 @@ These are design hypotheses from a comparative review. Validate them with shippe
 | Rule · divider | `#DFE1EF` | Decorative lines |
 | Steel · control | `#80859E` | Field edges at 3.64∶1 on white |
 | Iris · action | `#4B42E8` | White text at 6.47∶1. Links on Mist at 5.95∶1. |
+| Scarlet · secondary accent | `#F33525` | Decorative details only |
 | Indigo · hover | `#3730BD` | White text at 9.05∶1 |
 | Lilac · inverse | `#B7BBFF` | Italic emphasis, icons and focus on Midnight at 10.06∶1 |
 | Cloud · lead | `#D9DBF2` | Supporting copy on Midnight |
 | Pine · success | `#08675E` | Confirmation on white |
 | Brick · error | `#B32F31` | Message and field edge on white |
+
+Use Scarlet sparingly. Colour the first two diagonal strokes beside section labels, the arrow beside “Explore destinations”, the breadcrumb slash on service pages and the final delivery marker on the route. Keep the remaining strokes Iris or Lilac. Reserve Brick for validation messages and field errors.
 
 Use a 3 px Iris focus outline with 3 px clearance on light surfaces. Switch to Lilac on dark. Always add a check, underline or text cue for selection.
 
@@ -77,7 +80,7 @@ Use a 3 px Iris focus outline with 3 px clearance on light surfaces. Switch to L
 1. **Hero** — Blend Midnight into `#20214D` at 115°. Add a soft radial glow of `#46419D` centred below the panel at 68% 115%. Tile a 170 px SVG fractal noise sample at 12% opacity, with frequency 0.84 and three octaves.
 2. **Route contours** — Sweep 42 fine Lilac curves across the lower edge at 32% opacity. Let them rise behind the form and out of frame. Keep the densest lines clear of the headline. On tablets and phones confine the pattern to the lower 60%.
 3. **Light sections** — Add a 16 px dot grid on Mist with a 0.8 px Midnight dot at 10% opacity in the directory or style guide. Alternate with plain white reading areas.
-4. Keep texture static, decorative and behind content. Use solid surfaces for forms, menus, tables and photography captions. In forced colours or print, remove decorative layers and preserve structure with borders.
+4. **Pointer ripples** — Mouse movement lifts the dot grids on heroes, account screens and Mist sections. Bend the route contours with the same wave. Tint the crests Scarlet, soften the tint on light backgrounds and let each wave settle within 1.15 seconds. Keep grain, photography and content still. Retain the original textures for touch and reduced motion. Use solid surfaces for forms, menus, tables and photography captions. In forced colours or print, remove decorative layers and preserve structure with borders.
 
 ### Type
 

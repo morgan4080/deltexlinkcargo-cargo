@@ -17,14 +17,20 @@ import {
   type ServiceRequest,
 } from "@/lib/content";
 import { Icon } from "./icon";
-import { Inquiry, Review, type Submission, type Draft } from "./inquiry";
+import {
+  Inquiry,
+  Review,
+  type Submission,
+  type Draft,
+  type Receipt,
+} from "./inquiry";
 
 type Panel =
   | { kind: "quote"; request?: ServiceRequest }
   | { kind: "country"; country: string; global: boolean }
   | { kind: "contact"; topic?: string }
   | { kind: "review"; submission: Submission; request?: ServiceRequest }
-  | { kind: "success"; quote: boolean }
+  | { kind: "success"; receipt?: Receipt }
   | { kind: "help" | "all" | "menu" };
 type Store = {
   route: Route;
@@ -157,6 +163,9 @@ export function ShipmentProvider({
               <Icon name="diagonal" />
             </button>
             <QuoteLink className="primary">Request a quote</QuoteLink>
+            <Link href="/portal" onClick={() => open(null)}>
+              Customer portal
+            </Link>
           </>,
         ];
       case "help":
@@ -252,12 +261,12 @@ export function ShipmentProvider({
                   : { kind: key },
               )
             }
-            done={() => {
+            done={(receipt) => {
               if (key === "quote") {
                 setQuote({});
                 setRoute(emptyRoute);
               } else setContact({});
-              open({ kind: "success", quote: key === "quote" });
+              open({ kind: "success", receipt });
             }}
           />,
         ];
@@ -265,11 +274,38 @@ export function ShipmentProvider({
       case "success":
         return [
           "Request received",
-          <p key="receipt">
-            {p.quote
-              ? "We’ll reply within two business hours with routing options, transit times and pricing."
-              : "Thank you. Our team will respond to your inquiry."}
-          </p>,
+          p.receipt ? (
+            <div key="receipt">
+              <strong>{p.receipt.ref}</strong>
+              <p>
+                We’ll reply within two business hours with routing options,
+                transit times and pricing.
+              </p>
+              {p.receipt.code && (
+                <p>
+                  Save this private, single-use code now. Sign in to your
+                  customer portal and choose “Add a guest request”. Contact
+                  Deltex if you need an account.
+                  <br />
+                  <code style={{ overflowWrap: "anywhere" }}>
+                    {p.receipt.code}
+                  </code>
+                </p>
+              )}
+              {!p.receipt.mailed && (
+                <small>
+                  Saved in the portal. No confirmation email was sent.
+                </small>
+              )}
+              <a className="primary" href="/portal">
+                Customer portal
+              </a>
+            </div>
+          ) : (
+            <p key="receipt">
+              Thank you. Our team will respond to your inquiry.
+            </p>
+          ),
         ];
     }
   }

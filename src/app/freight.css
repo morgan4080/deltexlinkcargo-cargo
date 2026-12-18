@@ -1,0 +1,345 @@
+.records {
+  margin: 36px auto;
+}
+.freight-desk {
+  --edge: #dfe1ef;
+  margin: 32px 0 12px;
+  color: var(--ink);
+}
+.freight-desk h2 {
+  font-size: 28px;
+  margin: 10px 0;
+}
+.freight-desk h3 {
+  margin: 6px 0 8px;
+  font-size: 21px;
+}
+.freight-desk small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.freight-desk .primary {
+  margin: 0;
+  width: auto;
+  min-height: 46px;
+  font-size: 15px;
+}
+.freight-desk form {
+  margin: 16px 0;
+}
+.freight-desk label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.freight-desk input,
+.freight-desk select {
+  min-width: 0;
+  padding: 12px;
+  background: white;
+  margin: 6px 0 12px;
+  border: 1px solid var(--steel);
+  border-radius: 10px;
+  height: 48px;
+}
+.freight-desk :focus-visible {
+  outline: 3px solid var(--iris);
+  outline-offset: 3px;
+}
+.freight-desk .link {
+  color: var(--iris);
+  font-size: 14px;
+}
+.desk-tabs,
+.desk-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.desk-tabs {
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 24px;
+  gap: 4px 20px;
+}
+.desk-tabs button:not(.primary) {
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  font-size: 15px;
+  color: var(--muted);
+  padding: 4px 0;
+}
+.desk-tabs button[aria-pressed="true"] {
+  border-color: var(--iris);
+  color: var(--iris);
+}
+.desk-tabs button:last-child {
+  margin-left: auto;
+}
+.desk-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 0 16px;
+}
+.desk-row {
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  padding: 14px 0;
+}
+.desk-row form {
+  margin: 0;
+}
+.shipment-record {
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  margin-top: 12px;
+}
+.shipment-record > summary {
+  padding: 18px 22px;
+  gap: 14px;
+  font-size: 18px;
+}
+.shipment-record > summary span {
+  flex: 1;
+}
+.shipment-record > summary strong {
+  font-size: 13px;
+  background: #efefff;
+  color: #3730bd;
+  padding: 6px 12px;
+  border-radius: 24px;
+  letter-spacing: 0;
+}
+.record-body {
+  padding: 0 22px 12px;
+}
+.record-body details summary {
+  font-size: 16px;
+  padding: 12px 0;
+}
+.record-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  background: var(--mist);
+  padding: 16px;
+  border-radius: 12px;
+}
+.issued {
+  padding: 18px 20px;
+  background: var(--mist);
+  border-radius: 14px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  gap: 14px;
+  padding: 6px 0;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.facts dd {
+  margin: 3px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.issued {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 18px;
+  margin-bottom: 16px;
+  background: var(--ink);
+  color: white;
+  font-size: 15px;
+}
+.issued b {
+  font-size: 26px;
+}
+.issued small {
+  color: #d1d4ff;
+}
+@media (max-width: 650px) {
+  .account.hero:has(.records) {
+    padding: 20px 12px;
+  }
+  .account-card.records {
+    padding: 22px 14px;
+    border-radius: 18px;
+  }
+  .records .row {
+    flex-wrap: wrap;
+  }
+  .desk-tabs {
+    gap: 4px 12px;
+  }
+  .desk-tabs button:not(.primary) {
+    font-size: 14px;
+  }
+  .shipment-record > summary {
+    font-size: 16px;
+    padding: 14px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .shipment-record > summary span {
+    flex-basis: 100%;
+  }
+  .shipment-record > summary:after {
+    margin-left: auto;
+  }
+  .record-body {
+    padding: 0 12px 10px;
+  }
+  .issued {
+    grid-template-columns: 1fr;
+  }
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.awb {
+  margin: 6px 0 18px;
+  border: 1px solid #acd1df;
+  background: #fff;
+  font:
+    12px/1.4 Arial,
+    sans-serif;
+  color: #262626;
+  box-shadow: 0 1px 4px #29496518;
+}
+.awb details {
+  border: 0;
+}
+.record-body .awb summary {
+  font:
+    bold 12px/1.4 Arial,
+    sans-serif;
+  letter-spacing: 0;
+  padding: 5px 10px;
+  background: linear-gradient(#f0f8fb, #dcecf5);
+  border-block: 1px solid #adcddd;
+  color: #263d49;
+}
+.record-body .awb .awb-plan summary {
+  background: linear-gradient(#b5edff, #7bd0ef);
+}
+.record-body .awb summary:after {
+  content: "▾";
+  font-size: 12px;
+  color: inherit;
+}
+.record-body .awb details[open] > summary:after {
+  content: "▴";
+}
+.awb-latest {
+  padding: 12px 22px 8px;
+}
+.awb-latest strong {
+  color: #bf271c;
+}
+.awb-latest b {
+  color: #243ca2;
+}
+.awb-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 0 12px;
+}
+.awb table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+  font-size: 12px;
+}
+.awb th {
+  background: #c2bebe;
+  padding: 10px 4px;
+}
+.awb td {
+  padding: 6px 4px;
+}
+.awb-stops {
+  display: flex;
+  min-width: 850px;
+  padding: 14px 3% 12px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+.awb-stops > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 22px 48px 24px 24px 20px;
+  align-items: center;
+  justify-items: center;
+  position: relative;
+}
+.awb-stops span:first-child {
+  max-width: 98%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awb-stops abbr {
+  text-decoration: none;
+  cursor: help;
+}
+.awb-stops svg {
+  width: 42px;
+  height: 42px;
+  color: #353535;
+}
+.awb-stops .awb-symbol,
+.awb-stops .awb-arrow {
+  fill: currentColor;
+  stroke: none;
+}
+.awb-stops .awb-arrow {
+  position: absolute;
+  width: 32%;
+  height: auto;
+  top: 57px;
+  left: 84%;
+}
+.awb-stops .pending {
+  color: #646974;
+}
+.awb-stops .pending svg {
+  opacity: 0.4;
+}
+.awb-stops [aria-current] b {
+  color: #1e3a8a;
+}
+.awb-route {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  color: #435362;
+  border-top: 1px solid #e2edf1;
+}
+.awb details:last-child .awb-scroll {
+  padding-top: 10px;
+}
+.awb details:last-child th {
+  background: #e1eef4;
+}
+@media (max-width: 650px) {
+  .awb {
+    margin-inline: -10px;
+  }
+  .awb-latest {
+    padding: 10px;
+  }
+  .awb-scroll {
+    padding-inline: 5px;
+  }
+}

@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { Icon } from "./icon";
+import type { Cargo } from "@/lib/freight";
 import { Direct } from "./direct";
 import type { Route, ContactInfo, ServiceRequest } from "@/lib/content";
 
@@ -8,7 +9,10 @@ export type Submission = {
   key: "contact" | "quote";
   body: string;
   email: string;
+  cargo?: Cargo;
+  requestId?: string;
 };
+export type Receipt = { ref: string; code: string | null; mailed: boolean };
 type InquiryProps = {
   request?: ServiceRequest;
   kind: Submission["key"];
@@ -136,6 +140,38 @@ export function Inquiry({
           : [data.topic, data.message];
         review({
           key: kind,
+          ...(quote
+            ? {
+                requestId: crypto.randomUUID(),
+                cargo: {
+                  product: data.goods,
+                  mode: standalone
+                    ? request.service.slug === "customs-clearance"
+                      ? "Customs"
+                      : "Warehousing"
+                    : route.mode || "Specialist",
+                  origin:
+                    standalone?.[0]?.split(": ").slice(1).join(": ") ??
+                    route.origin,
+                  destination: standalone ? "Service only" : route.destination,
+                  ...(!standalone
+                    ? {
+                        weight: Number(data.weight),
+                        mass: data.mass as "kg" | "lb",
+                        packages: lines.map((id) => ({
+                          pieces: Number(data["pieces" + id]),
+                          unit: data["unit" + id] as "cm" | "in",
+                          size: dimensions.map((n) => Number(data[n + id])) as [
+                            number,
+                            number,
+                            number,
+                          ],
+                        })),
+                      }
+                    : {}),
+                },
+              }
+            : {}),
           body: [...body, data.company, data.name, data.email, data.phone]
             .filter(Boolean)
             .join("\n"),
@@ -336,7 +372,7 @@ type ReviewProps = {
   busy: boolean;
   setBusy: (busy: boolean) => void;
   edit: () => void;
-  done: () => void;
+  done: (receipt?: Receipt) => void;
 };
 export function Review({
   submission,
@@ -348,20 +384,20 @@ export function Review({
 }: ReviewProps) {
   const [error, setError] = useState("");
   const label = submission.key === "quote" ? "quote request" : "inquiry";
+  function download() {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(
+      new Blob(["Deltex Link Cargo — " + label + "\n\n" + submission.body], {
+        type: "text/plain",
+      }),
+    );
+    link.href = url;
+    link.download = "deltex-" + submission.key + ".txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
   async function submit() {
-    if (!live) {
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(
-        new Blob(["Deltex Link Cargo — " + label + "\n\n" + submission.body], {
-          type: "text/plain",
-        }),
-      );
-      link.href = url;
-      link.download = "deltex-" + submission.key + ".txt";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      return;
-    }
+    if (!live && submission.key !== "quote") return download();
     setBusy(true);
     setError("");
     try {
@@ -371,8 +407,9 @@ export function Review({
         body: JSON.stringify(submission),
         signal: AbortSignal.timeout(20000),
       });
-      if (response.ok && (await response.json()).ok) {
-        done();
+      const result = response.ok ? await response.json() : null;
+      if (result?.ok) {
+        done(submission.key === "quote" ? result : undefined);
         return;
       }
       if (response.status === 400 || response.status === 413) {
@@ -393,18 +430,26 @@ export function Review({
         <button className="link" disabled={busy} onClick={edit}>
           Edit details
         </button>
+        {submission.key === "quote" && (
+          <button className="link" disabled={busy} onClick={download}>
+            Download quote request
+          </button>
+        )}
       </div>
       <small>
-        {live
-          ? "We’ll send a confirmation to your email."
-          : "Online delivery is unavailable. Download your details to share with your freight contact. Nothing has been sent."}
+        {submission.key === "quote"
+          ? "Track this request in your customer portal. If you’re signed out, save the private code shown after submission."
+          : live
+            ? "We’ll send a confirmation to your email."
+            : "Online delivery is unavailable. Download your details to share with your freight contact. Nothing has been sent."}
       </small>
       <button id="submit" className="primary" disabled={busy} onClick={submit}>
         {busy
           ? "Sending…"
           : error
             ? "Try again"
-            : (live ? "Send " : "Download ") + label}
+            : (live || submission.key === "quote" ? "Send " : "Download ") +
+              label}
       </button>
       <output className="error">{error}</output>
     </>

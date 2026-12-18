@@ -9,6 +9,35 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). For a production preview run `npm run build` then `npm start`. The previous static implementation is archived locally in `.legacy`. The design study remains separate.
 
+## Strapi and shipment access
+
+The CMS is an independent npm project under `cms/`. On this workstation PostgreSQL 18 runs on port 5432. The local database and its owner are both named `deltex_cms`. The generated login and application secrets live in the ignored `cms/.env`. Back up that file separately from the repository.
+
+For a fresh checkout, run `npm ci --prefix cms`. With the local PostgreSQL administrator credentials available to psql and its executable on PATH, run `npm run setup --prefix cms`. Set PSQL to the executable path if needed. Setup generates local secrets and creates the database and login if missing. It does not change existing passwords. Restore the matching CMS environment when reusing a database.
+
+Run `npm run cms:dev` and `npm run dev` in separate terminals. For a built CMS run `npm run cms:build` followed by `npm run cms:start`. Set STRAPI_URL on the Next.js server if the CMS is elsewhere. LOCAL_HTTP=true is for a production build previewed over plain HTTP on loopback only. Use HTTPS and leave LOCAL_HTTP disabled in deployment.
+
+1. Register the first administrator in [Strapi Admin](http://127.0.0.1:1337/admin).
+2. Under Content Manager, create confirmed User records with local passwords. Assign Staff for operations or Authenticated for customers. CMS administrator credentials are separate. Public registration is disabled.
+3. Add Shipment records with a unique reference, route, status, optional delivery date and customer relation. An unassigned shipment is visible only to staff.
+4. Sign in at `/staff` or `/portal`. The pages show up to 50 recent shipments. Strapi checks the account and filters by customer before returning records. Sessions use an HTTP-only cookie and expire after eight hours.
+
+## Freight portal
+
+On a fresh local installation, run `node scripts/setup-freight.mjs` after CMS setup with PGUSER and PGPASSWORD set for a local PostgreSQL administrator. This creates the freight schema and a separate runtime role, then appends FREIGHT_DATABASE_URL to the ignored root .env.local. Keep that credential private. Rebuild the CMS after controller changes. The authenticated workspace supplies the stable Strapi user document ID. Next.js uses it for ownership checks. Existing CMS shipments remain separate.
+
+1. In Staff → Warehouses, add locations in the supported markets. Disabling a location removes its lanes from future offers.
+2. In Route rates, price each direction separately in USD. Air uses gross kg, sea uses summed cubic metres, road uses a dispatch charge plus route kilometres, and specialist uses a handling charge plus gross kg. Quantities round up to 0.001 units. Customs and storage use a staff-entered fixed fee.
+3. Submit a request while signed in or save the private one-time code and redeem it in the customer portal. A reference or matching email alone grants no access.
+4. Staff select a lane, enter scope and transit time, then issue the offer. Review the route against the requested addresses. The customer can confirm or decline. Refresh to see the latest changes.
+5. Confirmation creates the booking. Staff record the carrier reference and advance events in sequence. Times are recorded in UTC. The tracker represents the entire consignment. Events are entered manually.
+
+### Local portal samples
+
+With local Strapi running and the development customer login in the ignored `.env.portal-development`, run `npm run seed:freight`. The script targets the local `deltex_cms` database. It inserts missing samples and preserves existing rates, warehouse availability and quote progress. All prices, addresses, carrier references and events are illustrative.
+
+Use separate browser profiles for the staff and customer sessions. Search for `DEMO-101` on the staff side and issue a Dubai (DXB) to Nairobi (NBO) air quote. Refresh the customer portal, confirm the quote, then refresh the staff view to enter a sample AWB and record milestones. Use `DEMO-201` for an offer awaiting confirmation, `DEMO-306` for arrival and `DEMO-309` for delivery.
+
 ## Structure
 
 - `src/app/layout.tsx` sets metadata and loads local fonts.
@@ -40,7 +69,7 @@ Copy `.env.example` to `.env.local` for local settings. For deployment, configur
 | PUBLIC_PHONE, PUBLIC_EMAIL, PUBLIC_ADDRESS | Optional public contact channels |
 | PUBLIC_AOG | Approved 24/7 Aircraft on Ground telephone number |
 
-The quote and contact forms enable sending independently when configured. The server requests staff delivery first and then sends a fixed acknowledgment to the visitor. It reports success after both messages are accepted by the provider. Identical retries reuse the same provider idempotency keys. No business-hour deadline is calculated.
+Quote submission saves the request in PostgreSQL and returns an on-screen receipt. If configured, email also delivers a staff copy and customer acknowledgment. The separate contact form requires mail delivery or offers a download. No business-hour deadline is calculated.
 
 Before public deployment, confirm delivery and replies with approved test addresses, review the privacy notice and mail retention, and configure HTTPS and spam controls. The route handler uses a per-instance request limit, keyed by client IP on Vercel and shared locally. Configure rate limits at the edge before public deployment. The business team handles the two-business-hour quote response.
 

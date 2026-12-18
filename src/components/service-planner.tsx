@@ -1,4 +1,5 @@
 "use client";
+import { BackgroundRipple } from "@/components/background-ripple";
 import { useState } from "react";
 import type { Service } from "@/lib/content";
 
@@ -34,6 +35,7 @@ export function ServicePlanner({
   };
   return (
     <section className="mist planner" id="options">
+      <BackgroundRipple variant="mist" />
       <div className="wrap">
         <div>
           <div className="tag">Compare options</div>

@@ -6,6 +6,7 @@ import road from "../../assets/road.jpg";
 import storage from "../../assets/storage.jpg";
 import { RouteForm } from "./route-form";
 import { Icon } from "./icon";
+import { BackgroundRipple } from "./background-ripple";
 
 const photos = [
   [port, "Sea freight", "Container ship docked alongside port cranes"],
@@ -18,6 +19,7 @@ export function Hero({ children }: { children: ReactNode }) {
   const [src, label, alt] = photos[slide];
   return (
     <section className="hero">
+      <BackgroundRipple />
       <div className="scenery">
         <Image src={src} alt={alt} sizes="100vw" preload={slide === 0} />
       </div>

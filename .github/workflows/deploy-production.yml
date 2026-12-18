@@ -1,0 +1,100 @@
+name: Validate and deploy Deltex Link Cargo
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: Deploy the validated main revision to production
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      STRAPI_TELEMETRY_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cms/package-lock.json
+      - name: Validate and build both applications
+        run: |
+          for script in deploy/*.sh; do bash -n "$script"; done
+          npm ci --include=dev --no-audit --no-fund
+          npm --prefix cms ci --include=dev --no-audit --no-fund
+          NODE_ENV=production npm run cms:build
+          NODE_ENV=production npm run build
+      - name: Check desktop and mobile quote flows
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+        run: npm test -- --workers=2
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: production
+      url: https://deltexlinkcargo.com
+    concurrency:
+      group: deltexlinkcargo-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Deliver the release over SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '169.58.80.2' }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          [[ $DEPLOY_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && $DEPLOY_PORT =~ ^[0-9]{1,5}$ ]]
+          [[ -n $DEPLOY_SSH_PRIVATE_KEY && -n $SSH_KNOWN_HOSTS ]] || {
+            echo 'Set the production environment secrets DEPLOY_SSH_PRIVATE_KEY and SSH_KNOWN_HOSTS.' >&2
+            exit 1
+          }
+          workdir=$(mktemp -d)
+          trap 'rm -f -- "$workdir/key" "$workdir/known_hosts"; rmdir -- "$workdir"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > "$workdir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$workdir/known_hosts"
+          release_id="${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          {
+            printf '%s\n' "$release_id"
+            git archive --format=tar.gz "$GITHUB_SHA"
+          } | ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$workdir/known_hosts" \
+            -i "$workdir/key" -p "$DEPLOY_PORT" "deltex-deploy@$DEPLOY_HOST" deltexlinkcargo-deploy
+      - name: Check the HTTPS origin and public website
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '169.58.80.2' }}
+        run: |
+          domain=deltexlinkcargo.com
+          for path in / /login /services/air-freight; do
+            curl --fail --silent --show-error --max-time 20 --resolve "$domain:443:$DEPLOY_HOST" "https://$domain$path" -o /dev/null
+            curl --fail --silent --show-error --max-time 20 --retry 3 "https://$domain$path" -o /dev/null
+          done
+          curl -fsS "https://$domain/" -o "$RUNNER_TEMP/home.html"
+          grep -Fq "Deltex Link Cargo" "$RUNNER_TEMP/home.html"

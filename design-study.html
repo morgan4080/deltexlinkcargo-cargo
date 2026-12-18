@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@1,60,400&amp;display=swap">
 <style>
 *{box-sizing:border-box}
-:root{--ink:#10132b;--mist:#f4f5fc;--iris:#4b42e8;--lilac:#b7bbff;--muted:#545972;--steel:#80859e}
+:root{--ink:#10132b;--mist:#f4f5fc;--iris:#4b42e8;--scarlet:#f33525;--lilac:#b7bbff;--muted:#545972;--steel:#80859e}
 body{margin:0;color:var(--ink);font:16px/1.5 'DM Sans',Arial,sans-serif;background:var(--mist)}
 .wrap{width:min(1248px,100% - 112px);margin:auto}
 .hero{isolation:isolate;position:relative;background:radial-gradient(ellipse at 68% 115%,#46419d,transparent 58%),linear-gradient(115deg,#10132b 28%,#20214d);color:white;overflow:hidden}
@@ -28,7 +28,7 @@ nav a:last-child:hover{background:#ffffff14;color:white}
 main{display:grid;grid-template-columns:1.28fr 1fr;gap:6%;align-items:center;padding:80px 0 100px}
 article{min-width:0;padding-bottom:24px}
 .tag{gap:14px;color:var(--lilac);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:12px}
-.tag:before{content:'';width:36px;height:10px;background:repeating-linear-gradient(115deg,currentColor 0 2px,transparent 2px 6px)}
+.tag:before{content:'';width:36px;height:10px;background:linear-gradient(115deg,var(--scarlet) 12px,currentColor 12px);mask:repeating-linear-gradient(115deg,transparent 0 2px,#000 2px 4px,transparent 4px 6px)}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(42px,5.75vw,84px);font-weight:500;line-height:1.04;letter-spacing:-.065em;margin:28px 0 24px}
 em{font:italic 400 1.08em/.98 Newsreader,Georgia,serif;letter-spacing:-.045em;color:var(--lilac)}
@@ -72,7 +72,7 @@ output.error:not(:empty){color:#b32f31}
 .place:has([aria-invalid=true]){border-color:#b32f31}
 section{padding:68px 0 84px;background:radial-gradient(#10132b19 .8px,transparent 1px) 0 0/16px 16px}
 section em{color:var(--iris)}
-.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:32px}
+.palette{display:grid;grid-template-columns:repeat(7,1fr);gap:16px;margin-top:32px}
 .palette div{font-weight:600}
 .palette div:before{content:'';display:block;height:98px;background:var(--colour);border-radius:14px;margin-bottom:12px;border:1px solid #10132b12}
 .palette small{display:block;font-weight:400}
@@ -115,6 +115,7 @@ section em{color:var(--iris)}
 <div style="--colour:#4B42E8">Iris<small>#4B42E8</small></div>
 <div style="--colour:#3730BD">Indigo<small>#3730BD</small></div>
 <div style="--colour:#B7BBFF">Lilac<small>#B7BBFF</small></div>
+<div style="--colour:var(--scarlet)">Scarlet<small>#F33525</small></div>
 <div style="--colour:#545972">Slate<small>#545972</small></div>
 <div style="--colour:#F4F5FC">Mist<small>#F4F5FC</small></div>
 </div></div></section>

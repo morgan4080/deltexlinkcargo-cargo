@@ -1,0 +1,23 @@
+[Unit]
+Description=Deltex Link Cargo Strapi CMS
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=deltexlinkcargo
+Group=deltexlinkcargo
+WorkingDirectory=/srv/deltexlinkcargo/current/cms
+EnvironmentFile=/etc/deltexlinkcargo/cms.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+ExecStart=/opt/node/bin/node node_modules/@strapi/strapi/bin/strapi.js start
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

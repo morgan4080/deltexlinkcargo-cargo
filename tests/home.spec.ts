@@ -76,7 +76,7 @@ test("contact can be opened, reviewed and dismissed", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).not.toBeVisible();
 });
-test("inquiry endpoint validates input and fails closed without credentials", async ({
+test("inquiry endpoint rejects invalid contact and unstructured quote data", async ({
   request,
 }) => {
   const invalid = await request.post("/api/inquiry", {
@@ -86,5 +86,5 @@ test("inquiry endpoint validates input and fails closed without credentials", as
   const response = await request.post("/api/inquiry", {
     data: { key: "quote", email: "test@example.com", body: "Hello" },
   });
-  expect(response.status()).toBe(503);
+  expect(response.status()).toBe(400);
 });
