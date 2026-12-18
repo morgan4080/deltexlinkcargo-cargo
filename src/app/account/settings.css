@@ -75,7 +75,7 @@
   display: grid;
   place-items: center;
   background: #eeedff;
-  color: var(--iris);
+  color: var(--scarlet);
   width: 44px;
   height: 44px;
   flex: none;
@@ -164,8 +164,8 @@
   box-shadow: 0 1px 4px #10132b44;
 }
 .channel input:checked {
-  background: var(--iris);
-  border-color: var(--iris);
+  background: var(--scarlet);
+  border-color: var(--scarlet);
 }
 .channel input:checked:before {
   transform: translateX(20px);

@@ -90,7 +90,7 @@
 .service-page .white a:focus-visible,
 .related a:focus-visible,
 .equipment a:focus-visible {
-  outline-color: var(--iris);
+  outline-color: var(--scarlet);
 }
 .planner .quote label:not(.place) {
   display: block;
@@ -146,7 +146,7 @@
   height: 36px;
   border-radius: 50%;
   border: 1px solid var(--steel);
-  color: var(--iris);
+  color: var(--scarlet);
   font-size: 21px;
 }
 .choices button:is(:hover, [aria-pressed="true"]) strong,
@@ -154,11 +154,11 @@
 .equipment a,
 .equipment em,
 .equipment .tag {
-  color: var(--iris);
+  color: var(--scarlet);
 }
 .choices button:is(:hover, [aria-pressed="true"]) .marker {
-  background: var(--iris);
-  border-color: var(--iris);
+  background: var(--scarlet);
+  border-color: var(--scarlet);
   color: white;
 }
 .checks,
@@ -173,7 +173,7 @@
   padding-top: 20px;
 }
 .checks span {
-  color: var(--iris);
+  color: var(--scarlet);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -203,7 +203,7 @@
   letter-spacing: -0.035em;
 }
 .related a:hover {
-  color: var(--iris);
+  color: var(--scarlet);
 }
 .related img {
   width: 100%;
@@ -229,7 +229,7 @@
 .equipment figure > svg {
   width: 100%;
   height: auto;
-  color: var(--iris);
+  color: var(--scarlet);
   margin-bottom: 12px;
 }
 .equipment > p {

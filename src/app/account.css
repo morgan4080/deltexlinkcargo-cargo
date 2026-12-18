@@ -23,7 +23,7 @@
 .account-card .tag,
 .account-card em,
 .account-card a {
-  color: var(--iris);
+  color: var(--scarlet);
 }
 .account-card p {
   font-size: 16px;
@@ -53,7 +53,7 @@
   text-decoration: underline;
 }
 .account-card a:focus-visible {
-  outline-color: var(--iris);
+  outline-color: var(--scarlet);
 }
 .account-card.records {
   width: min(100%, 1100px);

@@ -130,7 +130,7 @@
   border: 1px solid #dfe1ef;
 }
 .workspace-counts button:hover {
-  border-color: var(--iris);
+  border-color: var(--scarlet);
 }
 .workspace-counts span {
   display: flex;
@@ -142,7 +142,7 @@
   color: var(--muted);
 }
 .workspace-counts svg {
-  color: var(--iris);
+  color: var(--scarlet);
   width: 18px;
 }
 .workspace-counts strong {
@@ -162,7 +162,7 @@
   margin-bottom: 20px;
 }
 .list-heading h2 span {
-  color: var(--iris);
+  color: var(--scarlet);
   font-size: 16px;
   vertical-align: middle;
   background: var(--mist);
@@ -200,7 +200,7 @@
   padding: 38px 15px;
 }
 .workspace-empty > svg {
-  color: var(--iris);
+  color: var(--scarlet);
   width: 38px;
   height: 38px;
 }

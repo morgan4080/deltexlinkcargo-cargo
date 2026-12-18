@@ -45,11 +45,11 @@
   height: 48px;
 }
 .freight-desk :focus-visible {
-  outline: 3px solid var(--iris);
+  outline: 3px solid var(--scarlet);
   outline-offset: 3px;
 }
 .freight-desk .link {
-  color: var(--iris);
+  color: var(--scarlet);
   font-size: 14px;
 }
 .desk-tabs,
@@ -72,8 +72,8 @@
   padding: 4px 0;
 }
 .desk-tabs button[aria-pressed="true"] {
-  border-color: var(--iris);
-  color: var(--iris);
+  border-color: var(--scarlet);
+  color: var(--scarlet);
 }
 .desk-tabs button:last-child {
   margin-left: auto;
@@ -106,8 +106,8 @@
 }
 .shipment-record > summary strong {
   font-size: 13px;
-  background: #efefff;
-  color: #3730bd;
+  background: #fff1ef;
+  color: var(--scarlet-dark);
   padding: 6px 12px;
   border-radius: 24px;
   letter-spacing: 0;
