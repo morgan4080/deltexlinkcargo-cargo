@@ -1,5 +1,25 @@
 # Deltex Link Cargo
 
+## Production branches
+
+Push to a site branch to validate, build and deploy that site. Pull requests and
+pushes to `main` only validate. To redeploy, run the production workflow on
+the target branch with `deploy_production` enabled.
+
+| Branch | Domain | GitHub environment | Web / CMS ports | Database |
+| --- | --- | --- | --- | --- |
+| deltexlinkcargo | deltexlinkcargo.com | production | 3107 / 1348 | deltexlinkcargo |
+| deltexcargo | deltexcargo.com | production-deltexcargo | 3108 / 1349 | deltexcargo |
+
+Restrict each environment to its named branch. Give each a separate forced-command
+SSH key (`DEPLOY_SSH_PRIVATE_KEY`) and pinned `SSH_KNOWN_HOSTS`. Use the reviewed
+`deploy/setup-server.sh` and `deploy/enable-site.sh` for Deltex Link Cargo.
+For Deltex Cargo run `sudo bash deploy/setup-deltexcargo.sh /absolute/path/to/key.pub`
+from a trusted copy on the host. The script renders the second site's provisioning files
+from the same templates. Keep secrets in each site's own `/etc/<branch>/` directory.
+Releases, uploads and backups live under `/srv/<branch>/`. Apply shared changes
+to each branch explicitly. A push to either production branch is a live release.
+
 The main application is a Next.js App Router project with strict TypeScript. Run commands from the workspace root with Node.js 24 and npm.
 
 ```sh

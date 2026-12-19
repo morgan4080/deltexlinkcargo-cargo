@@ -33,7 +33,7 @@ export function EmailLibrary({ queues }: { queues: Desk["queues"] }) {
               at: "2026-12-14T09:15:00Z",
             },
     },
-    "https://deltexlinkcargo.com",
+    process.env.NEXT_PUBLIC_PORTAL_ORIGIN || "https://deltexlinkcargo.com",
   );
   return (
     <>

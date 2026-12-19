@@ -1,13 +1,13 @@
-name: Validate and deploy Deltex Link Cargo
+name: Validate and deploy Deltex sites
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, deltexlinkcargo, deltexcargo]
   workflow_dispatch:
     inputs:
       deploy_production:
-        description: Deploy the validated main revision to production
+        description: Deploy the selected production branch after validation
         type: boolean
         default: false
 
@@ -49,15 +49,20 @@ jobs:
         run: npm test -- --workers=2
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
+    if: >-
+      (github.ref == 'refs/heads/deltexlinkcargo' || github.ref == 'refs/heads/deltexcargo') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_production))
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment:
-      name: production
-      url: https://deltexlinkcargo.com
+      name: ${{ github.ref_name == 'deltexcargo' && 'production-deltexcargo' || 'production' }}
+      url: https://${{ github.ref_name }}.com
+    env:
+      SITE: ${{ github.ref_name }}
+      DEPLOY_USER: ${{ github.ref_name == 'deltexcargo' && 'deltexcargo-deploy' || 'deltex-deploy' }}
     concurrency:
-      group: deltexlinkcargo-production
+      group: ${{ github.ref_name }}-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -86,15 +91,15 @@ jobs:
             git archive --format=tar.gz "$GITHUB_SHA"
           } | ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$workdir/known_hosts" \
-            -i "$workdir/key" -p "$DEPLOY_PORT" "deltex-deploy@$DEPLOY_HOST" deltexlinkcargo-deploy
+            -i "$workdir/key" -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" "$SITE-deploy"
       - name: Check the HTTPS origin and public website
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '169.58.80.2' }}
         run: |
-          domain=deltexlinkcargo.com
+          domain="$SITE.com"
           for path in / /login /services/air-freight /account /portal /staff; do
             curl --fail --silent --show-error --max-time 20 --resolve "$domain:443:$DEPLOY_HOST" "https://$domain$path" -o /dev/null
             curl --fail --silent --show-error --max-time 20 --retry 3 "https://$domain$path" -o /dev/null
           done
           curl -fsS "https://$domain/" -o "$RUNNER_TEMP/home.html"
-          grep -Fq "Deltex Link Cargo" "$RUNNER_TEMP/home.html"
+          grep -Fq '<title>' "$RUNNER_TEMP/home.html"

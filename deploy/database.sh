@@ -28,6 +28,8 @@ STRAPI_TELEMETRY_DISABLED=true
 EOF
   cat > "$config/web.env" <<EOF
 STRAPI_URL=http://127.0.0.1:1348
+PORTAL_ORIGIN=https://deltexlinkcargo.com
+NEXT_PUBLIC_PORTAL_ORIGIN=https://deltexlinkcargo.com
 FREIGHT_DATABASE_URL=postgresql://deltex_freight_app:$web@127.0.0.1:5432/deltexlinkcargo
 TRUST_NGINX=true
 LOCAL_HTTP=false
