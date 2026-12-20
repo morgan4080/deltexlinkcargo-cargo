@@ -1,9 +1,12 @@
 "use client";
+import { useShipment } from "./shipment";
+import { converted, fxLabel } from "@/lib/pricing";
 import { FadingBar } from "@/components/fading-bar";
 import { useState, useTransition, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { markets } from "@/lib/content";
 import {
+  offerCurrency,
   type Desk,
   type Quote,
   type Rate,
@@ -261,6 +264,7 @@ function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
   );
 }
 function Offer({ q, desk }: { q: Quote; desk: Desk }) {
+  const { market } = useShipment();
   const rates = desk.rates.filter(
     (r) =>
       r.mode === q.cargo.mode &&
@@ -299,7 +303,7 @@ function Offer({ q, desk }: { q: Quote; desk: Desk }) {
         </label>
       ) : (
         <label>
-          Service fee (USD)
+          Service fee (KES)
           <input type="number" name="total" min=".01" step=".01" required />
         </label>
       )}
@@ -308,6 +312,13 @@ function Offer({ q, desk }: { q: Quote; desk: Desk }) {
           {calc.quantity} {calc.unit} × {money(calc.price, calc.currency)} +{" "}
           {money(calc.base, calc.currency)} ={" "}
           <strong>{money(calc.total, calc.currency)}</strong>
+          {calc.currency !== "KES" && (
+            <small>
+              Estimated payment ·{" "}
+              {converted(calc.total, calc.currency, "KES", market.fx)} at the
+              current rate. The rate is locked on issue.
+            </small>
+          )}
         </p>
       )}
       {freight && (
@@ -389,7 +400,8 @@ function RecordView({
           <div className="issued">
             <div>
               <small>Quoted total</small>
-              <b>{money(offer.total, offer.calculation?.currency)}</b>
+              <b>{money(offer.total, offerCurrency(offer))}</b>
+              {offer.fx && <small>{fxLabel(offer.fx)}</small>}
               {offer.calculation && (
                 <small>
                   {offer.calculation.quantity} {offer.calculation.unit} ×{" "}
@@ -412,13 +424,10 @@ function RecordView({
         {!staff && offer && ["Confirmed", "Completed"].includes(status) && (
           <details>
             <summary>Payment instructions</summary>
-            {desk.payments?.some(
-              (m) => m.currency === (offer.calculation?.currency ?? "USD"),
-            ) ? (
+            <p>Payment amount · {money(offer.total, offerCurrency(offer))}</p>
+            {desk.payments?.some((m) => m.currency === offerCurrency(offer)) ? (
               desk.payments
-                .filter(
-                  (m) => m.currency === (offer.calculation?.currency ?? "USD"),
-                )
+                .filter((m) => m.currency === offerCurrency(offer))
                 .map((m, i) => (
                   <p key={i}>
                     {m.name} · {m.currency}
@@ -462,8 +471,7 @@ function RecordView({
             <Action
               kind="confirm"
               label={
-                "Confirm quote · " +
-                money(offer!.total, offer!.calculation?.currency)
+                "Confirm quote · " + money(offer!.total, offerCurrency(offer))
               }
               quote={q}
             />

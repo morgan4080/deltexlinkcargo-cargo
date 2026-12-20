@@ -109,12 +109,10 @@ export function ShipmentProvider({
   config: ContactInfo;
 }) {
   const [market, setMarket] = useState<Prices>({ lanes: [], fx: [] });
-  const [preferred, choose] = useState("GBP");
-  const options = ["KES", "GBP", ...market.fx.map((f) => f.currency)];
-  const currency =
-    market.fx.some((f) => f.currency === "GBP") && options.includes(preferred)
-      ? preferred
-      : "GBP";
+  const [preferred, choose] = useState("KES");
+  const currency = market.fx.some((f) => f.currency === preferred)
+    ? preferred
+    : "KES";
   function setCurrency(value: string) {
     choose(value);
     try {
@@ -128,7 +126,7 @@ export function ShipmentProvider({
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (data?.fx && data?.lanes) setMarket(data);
-          choose(localStorage.getItem("deltex-currency") || "GBP");
+          choose(localStorage.getItem("deltex-currency") || "KES");
         })
         .catch(() => {});
     }

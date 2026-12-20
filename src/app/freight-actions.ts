@@ -1,4 +1,5 @@
 "use server";
+import { SettlementError } from "@/lib/pricing-store";
 import { refresh } from "next/cache";
 import { workspace } from "@/lib/access";
 import { change, DeskError } from "@/lib/freight-store";
@@ -12,7 +13,7 @@ export async function updateDesk(form: FormData) {
   } catch (error) {
     return {
       error:
-        error instanceof DeskError
+        error instanceof DeskError || error instanceof SettlementError
           ? error.message
           : "Could not save. Refresh to check the current record.",
     };

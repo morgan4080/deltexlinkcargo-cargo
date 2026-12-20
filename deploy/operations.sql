@@ -98,14 +98,14 @@ BEGIN
    IF TG_OP='UPDATE' AND OLD.owner IS DISTINCT FROM NEW.owner THEN title:='Request linked'; END IF;
    IF title='Booked' THEN title:='Quote confirmed'; END IF;
    changes:=jsonb_build_object('previous',OLD.data->>'status','status',NEW.data->>'status','version',NEW.version,
-     'mode',NEW.data#>>'{cargo,mode}','total',NEW.data#>'{offer,total}','currency',NEW.data#>>'{offer,calculation,currency}','step',event->'step');
+     'mode',NEW.data#>>'{cargo,mode}','total',NEW.data#>'{offer,total}','currency',coalesce(NEW.data#>>'{offer,currency}',NEW.data#>>'{offer,calculation,currency}'),'step',event->'step');
    SELECT i.email INTO recipient_email FROM freight.identities i JOIN freight.profiles p USING(account)
      WHERE i.account=NEW.owner AND i.kind='authenticated' AND p.email_consent=i.email;
    IF NEW.owner IS NULL THEN recipient_email:=NEW.data->>'email'; END IF;
    IF recipient_email IS NOT NULL AND NEW.ref NOT LIKE 'DEMO-%' THEN
      msg:=jsonb_build_object('ref',NEW.ref,'account',NEW.owner,'mode',NEW.data#>>'{cargo,mode}',
        'origin',NEW.data#>>'{cargo,origin}','destination',NEW.data#>>'{cargo,destination}',
-       'total',NEW.data#>'{offer,total}','currency',NEW.data#>>'{offer,calculation,currency}','transit',NEW.data#>>'{offer,transit}',
+       'total',NEW.data#>'{offer,total}','currency',coalesce(NEW.data#>>'{offer,currency}',NEW.data#>>'{offer,calculation,currency}'),'transit',NEW.data#>>'{offer,transit}',
        'number',NEW.data#>>'{tracking,number}','station',event->>'station','at',event->>'at');
      INSERT INTO freight.mail(id,recipient,kind,payload) VALUES(NEW.ref||':'||NEW.version,recipient_email,title,msg);
    END IF;

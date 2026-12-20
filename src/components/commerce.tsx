@@ -1,4 +1,5 @@
 "use client";
+import { fxLabel } from "@/lib/pricing";
 import { useShipment } from "./shipment";
 import { Listing } from "./listing";
 import { FxManager } from "./fx-manager";
@@ -153,7 +154,7 @@ function Amount({
 function Mode() {
   return <Select name="mode" label="Shipping to Kenya" list={modes} />;
 }
-function Currency({ value }: { value?: string }) {
+function Currency({ value = "KES" }: { value?: string }) {
   return (
     <Select name="currency" label="Currency" list={currencies} value={value} />
   );
@@ -865,12 +866,30 @@ export function Orders({
             ))}
             {d.product?.estimate && (
               <p>
-                Estimated shipping · {money(d.product.estimate.shipping, "GBP")}{" "}
+                Estimated shipping ·{" "}
+                {d.product.kes
+                  ? money(d.product.kes.total - d.product.kes.goods, "KES")
+                  : money(d.product.estimate.shipping, "GBP")}{" "}
                 · {d.product.estimate.warehouse}
               </p>
             )}
             {d.product && (
-              <p>Goods subtotal · {money(d.product.subtotal, "GBP")}</p>
+              <p>
+                Goods subtotal ·{" "}
+                {d.product.kes
+                  ? money(d.product.kes.goods, "KES")
+                  : money(d.product.subtotal, "GBP")}
+              </p>
+            )}
+            {d.product?.kes && (
+              <div>
+                {d.product.estimate && (
+                  <p>Estimated total · {money(d.product.kes.total, "KES")}</p>
+                )}
+                {d.product.kes.fx && (
+                  <small>At request · {fxLabel(d.product.kes.fx)}</small>
+                )}
+              </div>
             )}
             {d.budget && <p>Budget · {money(d.budget, d.currency)}</p>}
             <p>{d.notes}</p>
@@ -879,6 +898,7 @@ export function Orders({
                 <h3>
                   Delivered total · {money(d.offer.total, d.offer.currency)}
                 </h3>
+                {d.offer.fx && <small>{fxLabel(d.offer.fx)}</small>}
                 <p>{d.offer.terms}</p>
               </>
             )}
@@ -886,8 +906,12 @@ export function Orders({
               <Save action="quote" row={row} label="Send offer">
                 <div className="shop-fields">
                   <Amount name="total" label="Delivered price" price />
-                  <Currency value={d.currency} />
+                  <Currency />
                 </div>
+                <small>
+                  Enter the full delivered price. Foreign amounts convert to KES
+                  at the current rate when sent.
+                </small>
                 <label>
                   Availability, costs and transit time
                   <textarea name="terms" required maxLength={900} />
@@ -895,7 +919,15 @@ export function Orders({
               </Save>
             )}
             {!staff && s === "Quoted" && (
-              <Save action="accept" row={row} label="Accept offer" />
+              <Save
+                action="accept"
+                row={row}
+                label={
+                  d.offer
+                    ? "Accept offer · " + money(d.offer.total, d.offer.currency)
+                    : "Accept offer"
+                }
+              />
             )}
             {!staff &&
               s === "Awaiting payment" &&

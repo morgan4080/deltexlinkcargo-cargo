@@ -1,5 +1,5 @@
 import "server-only";
-import { lanes } from "./pricing-store";
+import { lanes, settleKes } from "./pricing-store";
 import { estimates } from "./pricing";
 import { z } from "zod";
 import { operation, type Account } from "./operations";
@@ -153,10 +153,15 @@ export async function saveCommerce(account: Account, form: FormData) {
             estimate && estimate.revision === fields.rateRevision,
             "Shipping rates have changed. Refresh to see the updated estimate.",
           );
+        const subtotal = (Math.round(p.price * 100) * quantity) / 100;
+        const goods = await settleKes(sql, subtotal, "GBP");
+        const kes = estimate
+          ? await settleKes(sql, estimate.total, "GBP")
+          : goods;
         request = {
           mode,
           origin: "United Kingdom",
-          currency: "GBP",
+          currency: "KES",
           notes: z
             .string()
             .trim()
@@ -184,7 +189,8 @@ export async function saveCommerce(account: Account, form: FormData) {
             estimate,
             pack: p.pack,
             quantity,
-            subtotal: (Math.round(p.price * 100) * quantity) / 100,
+            subtotal,
+            kes: { ...kes, goods: goods.total },
           },
         };
       }
@@ -230,7 +236,8 @@ export async function saveCommerce(account: Account, form: FormData) {
       .parse(fields.note ?? "");
     if (action === "quote") {
       requireAccess(operator && previous === "Requested");
-      d.offer = offerSchema.parse(fields);
+      const { terms, total, currency } = offerSchema.parse(fields);
+      d.offer = { terms, ...(await settleKes(sql, total, currency)) };
       d.status = "Quoted";
     } else if (action === "accept") {
       requireAccess(customer && previous === "Quoted");

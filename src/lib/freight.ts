@@ -183,6 +183,8 @@ export type Quote = {
     originCode?: string;
     destinationCode?: string;
     total: number;
+    currency?: "KES";
+    fx?: import("./pricing").Settlement["fx"];
     calculation?: ReturnType<typeof calculate>;
     terms: string;
     transit: string;
@@ -197,6 +199,10 @@ export type Quote = {
     leg?: string;
   }[];
 };
+// Older quotes used the tariff currency, or USD for a fixed fee.
+export function offerCurrency(offer: Quote["offer"]) {
+  return offer?.currency ?? offer?.calculation?.currency ?? "USD";
+}
 const station = z.string().trim().max(12).toUpperCase().optional();
 export const actionSchema = z.discriminatedUnion("action", [
   z.object({

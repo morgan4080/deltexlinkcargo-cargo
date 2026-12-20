@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./operations";
-import type { Fx, Lane } from "./pricing";
+import type { Fx, Lane, Settlement } from "./pricing";
 export async function lanes(sql: Pick<PoolClient, "query"> = db()) {
   const { rows } =
     await sql.query(`SELECT o.market,o.name warehouse,r.mode,r.price FROM freight.rates r
@@ -26,7 +26,41 @@ export async function lanes(sql: Pick<PoolClient, "query"> = db()) {
 export async function fxRows() {
   return (
     await db().query<Fx>(
-      "SELECT currency, rate::float8 AS rate,effective::text,version FROM freight.fx ORDER BY currency",
+      "SELECT currency, rate::float8 AS rate,effective::text,version FROM freight.fx WHERE effective<=CURRENT_DATE ORDER BY currency",
     )
   ).rows;
 }
+
+// Use exact decimal arithmetic and the transaction's FX row. A later rate
+// edit must never reprice a quote that has already been sent.
+export async function settleKes(
+  sql: PoolClient,
+  amount: number,
+  currency: string,
+): Promise<Settlement> {
+  if (currency === "KES") return { total: amount, currency: "KES" };
+  const {
+    rows: [row],
+  } = await sql.query(
+    `SELECT rate::float8 AS rate,effective::text AS effective,
+      round($1::numeric * rate,2)::float8 AS total
+     FROM freight.fx WHERE currency=$2 AND effective<=CURRENT_DATE FOR SHARE`,
+    [amount, currency],
+  );
+  if (!row)
+    throw new SettlementError(
+      "A current " +
+        currency +
+        " to KES rate is required. Contact the team to update exchange rates.",
+    );
+  if (row.total <= 0 || !Number.isSafeInteger(Math.round(row.total * 100)))
+    throw new SettlementError(
+      "The converted amount is outside the supported KES range.",
+    );
+  return {
+    total: row.total,
+    currency: "KES",
+    fx: { currency, amount, rate: row.rate, effective: row.effective },
+  };
+}
+export class SettlementError extends Error {}

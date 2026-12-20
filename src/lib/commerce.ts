@@ -111,9 +111,12 @@ export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
     pack: number;
     quantity: number;
     subtotal: number;
+    kes?: import("./pricing").Settlement & { goods: number };
   };
   status: (typeof steps)[number] | "Cancelled";
-  offer?: z.infer<typeof offerSchema>;
+  offer?: z.infer<typeof offerSchema> & {
+    fx?: import("./pricing").Settlement["fx"];
+  };
   receipt?: { name: string; reference: string };
   history: { status: string; at: string; note: string }[];
 };

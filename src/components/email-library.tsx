@@ -22,7 +22,8 @@ export function EmailLibrary({ queues }: { queues: Desk["queues"] }) {
               mode,
               origin: "China",
               destination: "Kenya",
-              total: 637.5,
+              total: 82945.13,
+              currency: "KES",
               transit: "2–3 days",
               number:
                 mode === "Air" &&

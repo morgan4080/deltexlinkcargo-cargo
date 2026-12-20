@@ -107,14 +107,7 @@ export function Header() {
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
           >
-            {Array.from(
-              new Set([
-                "GBP",
-                ...(market.fx.some((f) => f.currency === "GBP")
-                  ? ["KES", ...market.fx.map((f) => f.currency)]
-                  : []),
-              ]),
-            ).map((c) => (
+            {["KES", ...market.fx.map((f) => f.currency)].map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>

@@ -198,3 +198,33 @@ test("sticky navigation fades with scroll in both directions", async ({
       .toEqual([0, alpha]);
   }
 });
+
+test("KES is the default and the display selector only changes estimates", async ({
+  page,
+}) => {
+  await page.route("**/api/rates", (route) =>
+    route.fulfill({
+      json: {
+        fx: [{ currency: "GBP", rate: 169.64, effective: "2026-12-01" }],
+        lanes: [
+          {
+            market: "United Kingdom",
+            mode: "Air",
+            unit: 8,
+            basis: "kg",
+            currency: "GBP",
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+  const currency = page.getByLabel("Display currency");
+  await expect(currency).toHaveValue("KES");
+  await page.locator("#route [name=origin]").selectOption("United Kingdom");
+  await expect(page.locator(".lane-price")).toContainText("KES 1,357.12");
+  await currency.selectOption("GBP");
+  await expect(page.locator(".lane-price")).toContainText("GBP 8.00");
+  await currency.selectOption("KES");
+  await expect(page.locator(".lane-price")).toContainText("KES 1,357.12");
+});

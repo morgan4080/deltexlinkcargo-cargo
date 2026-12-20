@@ -29,9 +29,9 @@ export function FxManager() {
     <details className="sheet fx-panel" id="fx">
       <summary>Exchange rates · KES base</summary>
       <p>
-        Enter Kenyan shillings per one unit of foreign currency. Rates affect
-        displayed estimates only. Update them manually when your base rates
-        change.
+        Enter Kenyan shillings per one unit of foreign currency. New quotes and
+        orders use these rates for KES payment. Issued totals stay fixed. Update
+        rates manually when they change.
       </p>
       {market.fx.map((row) => (
         <div key={row.currency} className="fx-line">
@@ -48,7 +48,9 @@ export function FxManager() {
             onClick={() => {
               if (
                 !window.confirm(
-                  "Remove " + row.currency + " from display conversions?",
+                  "Remove " +
+                    row.currency +
+                    " from conversions? New offers in this currency will be blocked.",
                 )
               )
                 return;

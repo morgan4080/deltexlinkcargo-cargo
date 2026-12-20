@@ -1,10 +1,12 @@
 import "server-only";
+import { settleKes } from "./pricing-store";
 import { createHash, randomUUID } from "node:crypto";
 import { db, operation, roleFor, type Account } from "./operations";
 import { can, type Member } from "./permissions";
 import { z } from "zod";
 import { workspace } from "./access";
 import {
+  offerCurrency,
   type Desk,
   type Quote,
   type Rate,
@@ -127,7 +129,7 @@ export async function loadDesk(account: Account): Promise<Desk> {
                 .filter((r) =>
                   ["Confirmed", "Completed"].includes(r.data.status),
                 )
-                .map((r) => r.data.offer?.calculation?.currency ?? "USD"),
+                .map((r) => offerCurrency(r.data.offer)),
             ],
           )
         ).rows.map((r) => r.data),
@@ -293,11 +295,11 @@ export async function change(account: Account, form: FormData) {
             originCode: a.originCode,
             destinationCode: a.destinationCode,
             calculation,
-            total: calculation.total,
+            ...(await settleKes(sql, calculation.total, calculation.currency)),
           };
         } else {
           check(a.total, "Enter a fixed fee.");
-          q.offer = { terms, transit, total: a.total };
+          q.offer = { terms, transit, total: a.total, currency: "KES" };
         }
         q.status = "Quoted";
         event("Quote issued", transit);

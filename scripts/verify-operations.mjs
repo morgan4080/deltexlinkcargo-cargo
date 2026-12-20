@@ -107,6 +107,11 @@ const a = user("alice"),
       for (const [key, value] of Object.entries(fields)) f.set(key, value);
       return saveCommerce(actor, f);
     };
+    const { settleKes } = require("../src/lib/pricing-store.ts");
+    assert.deepEqual(await settleKes(db(), 66000, "KES"), {
+      total: 66000,
+      currency: "KES",
+    });
     const fxFields = { currency: "GBP", effective: "2026-01-01", rate: 169.64 };
     await assert.rejects(submit(c, "fx-create", fxFields));
     await assert.rejects(submit(o, "fx-create", fxFields));
@@ -182,6 +187,8 @@ const a = user("alice"),
     const item = await first("products");
     const purchase = { id: item.id, version: 1, quantity: 2, mode: "Sea" };
     await assert.rejects(submit(c, "buy", { ...purchase, mode: "Road" }));
+    await assert.rejects(submit(c, "buy", purchase), /GBP to KES rate/);
+    await submit(a, "fx-create", fxFields);
     await submit(c, "buy", purchase);
     const { id, data: marketOrder } = await first("orders");
     assert.equal(
@@ -189,16 +196,28 @@ const a = user("alice"),
       item.id,
     );
     assert.equal(marketOrder.product.subtotal, 100);
+    assert.equal(marketOrder.currency, "KES");
+    assert.equal(marketOrder.product.kes.total, 16964);
+    assert.equal(marketOrder.product.kes.fx.rate, 169.64);
     assert(!JSON.stringify(marketOrder).includes("purchasePrice"));
     const action = (person, op, version, values) =>
       submit(person, op, { id, version, ...values });
     const offer = {
-      total: 25000,
-      currency: "KES",
+      total: 125,
+      currency: "GBP",
       terms: "Total including freight",
     };
     await assert.rejects(action(c, "quote", 1, offer));
     await action(o, "quote", 1, offer);
+    await submit(a, "fx-update", {
+      ...fxFields,
+      rate: 170,
+      revision: await revision(),
+    });
+    const issued = (await first("orders")).data.offer;
+    assert.equal(issued.total, 21205);
+    assert.equal(issued.currency, "KES");
+    assert.equal(issued.fx.rate, 169.64);
     await assert.rejects(action(d, "accept", 2));
     await action(c, "accept", 2);
     await assert.rejects(action(c, "accept", 2));
@@ -260,6 +279,7 @@ const a = user("alice"),
       )
     ).rows[0].data;
     assert.equal(singleOrder.product.subtotal, 30);
+    assert.equal(singleOrder.product.kes.goods, 5100);
     assert.equal(
       new URL(singleOrder.items[0].url).searchParams.get("listing"),
       singleId,
@@ -381,6 +401,11 @@ const a = user("alice"),
       ],
     );
     assert.equal((await loadDesk(d)).quotes.length, 0);
+    await submit(a, "fx-create", {
+      ...fxFields,
+      currency: "USD",
+      rate: 130.11,
+    });
     await act(o, {
       action: "offer",
       revision: rate.revision,
@@ -389,9 +414,25 @@ const a = user("alice"),
       ref,
       version: 1,
     });
-    assert.equal((await loadDesk(c)).quotes[0].offer.total, 637.5);
+    const freightOffer = (await loadDesk(c)).quotes[0].offer;
+    assert.equal(freightOffer.calculation.total, 637.5);
+    assert.equal(freightOffer.total, 82945.13);
+    assert.equal(freightOffer.currency, "KES");
+    assert.equal(freightOffer.fx.currency, "USD");
+    const sentQuote = (
+      await db().query(
+        "SELECT payload FROM freight.mail WHERE kind='Quote issued'",
+      )
+    ).rows[0].payload;
+    assert.equal(sentQuote.currency, "KES");
+    assert.equal(sentQuote.total, 82945.13);
+    await submit(a, "method", { ...method, name: "M-PESA", kind: "Paybill" });
     await assert.rejects(act(d, { action: "confirm", ref, version: 2 }));
     await act(c, { action: "confirm", ref, version: 2 });
+    assert.deepEqual((await loadDesk(c)).payments.map((m) => m.kind).sort(), [
+      "Bank",
+      "Paybill",
+    ]);
     for (let v = 3; v <= 9; v++)
       await act(o, {
         action: "advance",

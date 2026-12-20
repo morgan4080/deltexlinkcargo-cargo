@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ProductGallery } from "./product-gallery";
 import type { Item } from "@/lib/commerce";
 import { listingPath } from "@/lib/commerce";
-import { estimates } from "@/lib/pricing";
+import { converted, estimates } from "@/lib/pricing";
 import { useShipment } from "./shipment";
 import { Icon } from "./icon";
 import type { ReactNode } from "react";
@@ -204,6 +204,12 @@ export function Listing({
               </strong>
             </div>
           </div>
+          {currency !== "KES" && selected && fx && (
+            <small>
+              Estimated payment ·{" "}
+              {converted(selected.total, "GBP", "KES", market.fx)}
+            </small>
+          )}
           {currency !== "GBP" && fx && (
             <small>
               Indicative FX · 1 GBP ≈ {format(1)} · {fx.effective}
@@ -213,8 +219,9 @@ export function Listing({
             </small>
           )}
           <small>
-            Includes goods and freight only. We confirm duties, local delivery
-            and the final price before payment.
+            Payment is in KES via M-PESA or NCBA. The rate is fixed when we
+            issue your offer. Includes goods and freight only. We confirm
+            duties, local delivery and the final price before payment.
           </small>
           {!!row.stock &&
             checkout(

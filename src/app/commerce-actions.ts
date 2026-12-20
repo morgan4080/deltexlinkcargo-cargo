@@ -1,4 +1,5 @@
 "use server";
+import { SettlementError } from "@/lib/pricing-store";
 import { workspace } from "@/lib/access";
 import { CommerceError, saveCommerce } from "@/lib/commerce-store";
 import { revalidatePath } from "next/cache";
@@ -20,7 +21,7 @@ export async function submitCommerce(form: FormData) {
   } catch (e) {
     return {
       error:
-        e instanceof CommerceError
+        e instanceof CommerceError || e instanceof SettlementError
           ? e.message
           : e instanceof ZodError
             ? "Check quantities, amounts, links and required fields. Singles contain one unit. Pallets contain at least two."
