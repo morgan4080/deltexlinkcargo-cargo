@@ -178,6 +178,19 @@ const a = user("alice"),
       estimatesUK.map((l) => l.total),
       [160, 260],
     );
+    const sea = estimates({ ...goods, origin: "China" }, 2, [
+      {
+        mode: "Sea",
+        market: "China",
+        warehouse: "Yiwu",
+        basis: "CBM",
+        unit: 66000,
+        currency: "KES",
+        base: 0,
+      },
+    ]);
+    assert.equal(sea[0].shipping, 26400);
+    assert.equal(sea[0].total, undefined);
     await assert.rejects(submit(c, "product", goods));
     await assert.rejects(submit(o, "method", method));
     await submit(a, "method", method);
@@ -406,6 +419,27 @@ const a = user("alice"),
       currency: "USD",
       rate: 130.11,
     });
+    await submit(a, "fx-create", { ...fxFields, currency: "CNY", rate: 19.52 });
+    await submit(a, "product", {
+      ...single,
+      name: "China lamp",
+      origin: "China",
+    });
+    const chinaId = (
+      await db().query(
+        "SELECT id FROM freight.products WHERE data->>'origin'='China'",
+      )
+    ).rows[0].id;
+    await submit(c, "buy", { ...purchase, mode: "Air", id: chinaId });
+    const chinaOrder = (
+      await db().query(
+        "SELECT data FROM freight.orders WHERE data#>>'{product,id}'=$1",
+        [chinaId],
+      )
+    ).rows[0].data;
+    assert.equal(chinaOrder.origin, "China");
+    assert.equal(chinaOrder.product.kes.goods, 585.6);
+    assert.equal(chinaOrder.product.kes.total, 11644.95);
     await act(o, {
       action: "offer",
       revision: rate.revision,

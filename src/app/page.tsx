@@ -1,136 +1,108 @@
-import { BackgroundRipple } from "@/components/background-ripple";
-import Image from "next/image";
-import handling from "../../assets/handling.jpg";
-import terminal from "../../assets/terminal.jpg";
-import { Icon } from "@/components/icon";
-import { Services, Directory } from "@/components/navigation";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import Link from "next/link";
 import { Shell } from "@/components/shell";
-import { QuoteLink } from "@/components/shipment";
 import { Hero } from "@/components/hero";
-import { publicConfig } from "@/lib/mail";
+import { Icon } from "@/components/icon";
+import { Picks } from "@/components/picks";
+import { BackgroundRipple } from "@/components/background-ripple";
+import { db } from "@/lib/operations";
 
-function Contours() {
-  return (
-    <svg
-      className="chart"
-      viewBox="0 0 1440 820"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <g stroke="#b7bbff" strokeWidth=".8" opacity=".32">
-        {Array.from({ length: 42 }, (_, i) => (
-          <path
-            key={i}
-            d={`M-20 ${640 + 7 * i} C345 ${875 + 3 * i} 472 ${530 + 12 * i} 810 ${688 + 7 * i} S1220 ${390 + 14 * i} 1460 ${204 + 8 * i}`}
-          />
-        ))}
-      </g>
-    </svg>
+async function Featured() {
+  await connection();
+  if (!process.env.FREIGHT_DATABASE_URL) return null;
+  const { rows } = await db().query(
+    "SELECT id,data->>'name' AS name,data->>'kind' AS kind,data->>'origin' AS origin,data->'price' AS price,coalesce(data#>>'{gallery,0}',data->>'image') AS photo FROM freight.products WHERE active AND stock>0 ORDER BY data->>'name' LIMIT 4",
   );
+  return rows.length ? <Picks items={rows} /> : null;
 }
 export default function Home() {
-  const config = publicConfig();
   return (
     <Shell>
-      <main>
-        <Hero aog={config.aog} />
-        <section className="white" id="services" data-tone="sea">
-          <div className="wrap split">
-            <div>
-              <div className="tag">Our services</div>
-              <h2>
-                What are you <em>shipping?</em>
-              </h2>
-              <Image
-                className="portrait"
-                loading="lazy"
-                src={handling}
-                sizes="(max-width: 1023px) 95vw, 45vw"
-                alt="Warehouse team moving goods between storage racks"
-              />
-            </div>
-            <Services />
+      <main id="route">
+        <Hero />
+        <section className="discover wrap">
+          <div className="row">
+            <h2>
+              Marketplace <em>picks</em>
+            </h2>
+            <Link href="/marketplace">
+              View all products <Icon name="arrow" />
+            </Link>
+          </div>
+          <Suspense fallback={<p>Loading products…</p>}>
+            <Featured />
+          </Suspense>
+          <div className="shop-invite">
+            <Icon name="search" />
+            <span>Have a product in mind?</span>{" "}
+            <Link href="/sourcing">
+              Send us your list <Icon name="diagonal" />
+            </Link>
           </div>
         </section>
-        <Directory />
         <section id="about" data-tone="air">
-          <Contours />
           <BackgroundRipple variant="contours" />
           <div className="wrap">
-            <div className="tag">About Deltex Link Cargo</div>
+            <div className="tag">How Deltex works</div>
             <h2>
-              One team, <em>door to door.</em>
+              From your wishlist <em>to Kenya.</em>
             </h2>
             <p>
-              We’re an independent freight forwarder. Your Deltex contact
-              coordinates each handoff with our network of vetted local agents.
+              One team handles your purchase, from checking the seller’s offer
+              to arranging local delivery.
             </p>
             <ol>
               <li>
-                <h3>Collect</h3>We arrange pickup and storage near the departure
-                hub.
+                <h3>Choose an item</h3>Share a link, describe what you need or
+                choose a marketplace listing.
               </li>
               <li>
-                <h3>Clear for export</h3>We coordinate export documents and
-                customs clearance.
+                <h3>Review the offer</h3>Check availability, the cost in KES and
+                the estimated delivery time.
               </li>
               <li>
-                <h3>Transport</h3>We move your cargo by air or sea along your
-                agreed route.
+                <h3>Pay in Kenya</h3>Accept your offer, pay via M-PESA or NCBA
+                and submit your reference.
               </li>
               <li>
-                <h3>Deliver</h3>Our local agents handle import clearance and
-                final delivery.
+                <h3>Follow your order</h3>See when your items are purchased,
+                received and on their way to you.
               </li>
             </ol>
           </div>
         </section>
-        <section className="white" data-tone="air">
-          <div className="wrap split faq">
-            <Image
-              loading="lazy"
-              src={terminal}
-              sizes="(max-width: 1023px) 95vw, 45vw"
-              alt="Aerial view of a container ship being loaded at a terminal"
-            />
-            <div>
-              <div className="tag">Within two business hours</div>
-              <h2>
-                What’s in <em>your quote?</em>
-              </h2>
-              <details open>
-                <summary>Routing options</summary>
-                <p>
-                  We compare routes and freight modes for your pickup point,
-                  destination and cargo requirements.
-                </p>
-              </details>
-              <details>
-                <summary>Transit times</summary>
-                <p>
-                  We include estimated transit times for each option so you can
-                  weigh delivery dates against cost.
-                </p>
-              </details>
-              <details>
-                <summary>Pricing</summary>
-                <p>
-                  We price the requested services for each route, including
-                  collection, customs support and delivery where required.
-                </p>
-              </details>
-            </div>
-          </div>
-        </section>
-        <section className="mist closing" data-tone="source">
-          <BackgroundRipple variant="mist" />
-          <div className="wrap row">
+        <section className="wrap buying-help">
+          <div>
+            <div className="tag">Before you order</div>
             <h2>
-              Have your shipment details <em>ready?</em>
+              Shopping <em>questions</em>
             </h2>
-            <QuoteLink className="primary">
-              Request a quote <Icon name="arrow" />
-            </QuoteLink>
+          </div>
+          <div>
+            {[
+              [
+                "Can I order without a product link?",
+                "Yes. Start a sourcing request with the product name, quantity and any specifications. Tell us your budget and where in Kenya you’d like delivery.",
+              ],
+              [
+                "Can I buy from several stores?",
+                "Add up to 20 products from the same country to one request. Create separate lists for the UK and China.",
+              ],
+              [
+                "What does the estimate include?",
+                "The marketplace estimate includes the goods and international delivery. We confirm duties, local delivery and the final KES total in your offer before you pay.",
+              ],
+              [
+                "Where do I see my order?",
+                "Sign in and open My orders to review offers, submit your payment reference and check progress.",
+              ],
+            ].map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
           </div>
         </section>
       </main>

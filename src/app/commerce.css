@@ -762,7 +762,7 @@
   --banner: url("/products/cookware.webp");
 }
 .commerce[data-tone="source"] {
-  --banner: url("../../assets/storage.jpg");
+  --banner: url("../../assets/unboxing.webp");
 }
 .commerce[data-tone="air"] {
   --banner: url("../../assets/air-cargo.jpg");
@@ -870,4 +870,33 @@
 }
 .commerce .order-empty p {
   margin-inline: auto;
+}
+
+.commerce #route:not(:has(.shop-nav)) {
+  padding-top: 32px;
+}
+.commerce:has(.product-view) #route {
+  padding-top: 0;
+}
+.commerce .sourcing-list h2 {
+  margin: 0 0 12px;
+}
+.commerce .sourcing-list .bulk-links {
+  margin-top: 22px;
+  border-top: 1px solid #e1e4ee;
+  border-bottom: 1px solid #e1e4ee;
+}
+.commerce .sourcing-list .bulk-links summary {
+  padding: 12px 0;
+  font-size: 16px;
+  color: var(--accent);
+}
+.commerce .sourcing-list .bulk-links[open] {
+  padding-bottom: 16px;
+}
+.sourcing-list {
+  scroll-margin-top: calc(var(--bar-height) + 18px);
+}
+.commerce .order-list details {
+  scroll-margin-top: calc(var(--bar-height) + 16px);
 }

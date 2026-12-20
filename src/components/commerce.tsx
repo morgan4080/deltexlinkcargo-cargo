@@ -1,5 +1,5 @@
 "use client";
-import { fxLabel } from "@/lib/pricing";
+import { fxLabel, productCurrency } from "@/lib/pricing";
 import { useShipment } from "./shipment";
 import { Listing } from "./listing";
 import { FxManager } from "./fx-manager";
@@ -152,7 +152,7 @@ function Amount({
   );
 }
 function Mode() {
-  return <Select name="mode" label="Shipping to Kenya" list={modes} />;
+  return <Select name="mode" label="Delivery to Kenya" list={modes} />;
 }
 function Currency({ value = "KES" }: { value?: string }) {
   return (
@@ -167,6 +167,7 @@ function SignIn({ page }: { page: string }) {
   );
 }
 export function Source({ customer }: { customer: boolean }) {
+  const token = useSearchParams().get("item");
   const [lines, setLines] = useState([1]);
   const serial = useRef(1);
   const formArea = useRef<HTMLElement>(null);
@@ -180,6 +181,39 @@ export function Source({ customer }: { customer: boolean }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
+        if (token) {
+          const incoming = sessionStorage.getItem("deltex-item-" + token);
+          if (incoming) {
+            const { value, origin, at } = JSON.parse(incoming);
+            sessionStorage.removeItem("deltex-item-" + token);
+            if (Date.now() - at < 3600000) {
+              const isLink = /^https?:\/\//i.test(value);
+              const name = isLink
+                ? (
+                    new URL(value).pathname.split("/").filter(Boolean).pop() ??
+                    ""
+                  )
+                    .replace(/\.html?$/i, "")
+                    .replace(/[-_]+/g, " ")
+                : value;
+              setRestore([
+                ["name", name.slice(0, 120)],
+                ["url", isLink ? value : ""],
+                [
+                  "origin",
+                  origin ??
+                    (isLink &&
+                    /(?:taobao|1688|alibaba|aliexpress)\.com$/i.test(
+                      new URL(value).hostname,
+                    )
+                      ? "China"
+                      : "United Kingdom"),
+                ],
+              ]);
+              return;
+            }
+          }
+        }
         const saved = sessionStorage.getItem("deltex-sourcing");
         if (!saved) return;
         const draft = JSON.parse(saved);
@@ -195,10 +229,12 @@ export function Source({ customer }: { customer: boolean }) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [token]);
   useEffect(() => {
     if (!restore.length || !formArea.current) return;
     const entries = [...restore];
+    if (token)
+      formArea.current.scrollIntoView({ block: "start", behavior: "instant" });
     formArea.current
       .querySelectorAll<HTMLInputElement>(
         "input:not([type=hidden]),select,textarea",
@@ -207,8 +243,8 @@ export function Source({ customer }: { customer: boolean }) {
         const index = entries.findIndex(([name]) => el.name === name);
         if (index >= 0) el.value = entries.splice(index, 1)[0][1];
       });
-    if (customer) sessionStorage.removeItem("deltex-sourcing");
-  }, [restore, customer]);
+    if (customer && !token) sessionStorage.removeItem("deltex-sourcing");
+  }, [restore, customer, token]);
   function addLinks() {
     const urls = Array.from(new Set(links.trim().split(/\s+/).filter(Boolean)));
     if (
@@ -253,30 +289,28 @@ export function Source({ customer }: { customer: boolean }) {
   }
   return (
     <div className="shop-split">
-      <section ref={formArea} className="sheet">
-        <h2>What do you need?</h2>
+      <section ref={formArea} className="sheet sourcing-list" id="list">
+        <h2>Your sourcing list</h2>
         <p>
-          Paste one product link per line, or enter the details manually. Check
-          names suggested from links before sending.
+          Use one list per country. Check the product name, quantity and options
+          before you submit.
         </p>
-        <label>
-          Product links
-          <textarea
-            placeholder="https://…"
-            value={links}
-            onChange={(e) => setLinks(e.target.value)}
-          />
-        </label>
-        <button type="button" className="light" onClick={addLinks}>
-          Add links to list
-        </button>
+        <details className="bulk-links">
+          <summary>Add multiple links</summary>
+          <label>
+            Product links
+            <textarea
+              placeholder="One product link per line"
+              value={links}
+              onChange={(e) => setLinks(e.target.value)}
+            />
+          </label>
+          <button type="button" className="light" onClick={addLinks}>
+            Add links to list
+          </button>
+        </details>
         {draftError && <p role="alert">{draftError}</p>}
-        {!customer && (
-          <p>
-            You can prepare a list first. Sign in to submit it. Your draft stays
-            in this tab for up to an hour.
-          </p>
-        )}
+
         <Save
           action="source"
           label={customer ? "Submit sourcing request" : "Save draft & sign in"}
@@ -376,6 +410,12 @@ export function Source({ customer }: { customer: boolean }) {
               <textarea name="notes" maxLength={900} />
             </label>
           </fieldset>
+          {!customer && (
+            <small>
+              Sign in to submit your list. We’ll keep this draft in this tab for
+              one hour.
+            </small>
+          )}
         </Save>
       </section>
       <aside className="sheet">
@@ -390,7 +430,7 @@ export function Source({ customer }: { customer: boolean }) {
         <h3>03 · Follow your order</h3>
         <p>
           Submit your payment reference, then track purchase, warehouse receipt
-          and shipping.
+          and delivery.
         </p>
         <Link href="/orders">My orders ↗</Link>
       </aside>
@@ -414,7 +454,7 @@ export function Shop({
       return (
         <div className="sheet">
           <h2>Listing unavailable</h2>
-          <Link href="/marketplace">Browse UK products →</Link>
+          <Link href="/marketplace">Browse products →</Link>
         </div>
       );
     return (
@@ -442,7 +482,13 @@ export function Shop({
   const list = items.filter(
     ({ data: p }) =>
       (filter === "All" || p.kind === filter) &&
-      (p.name + " " + p.description)
+      (
+        (p.origin === "China" ? "China" : "UK United Kingdom") +
+        " " +
+        p.name +
+        " " +
+        p.description
+      )
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
@@ -466,7 +512,7 @@ export function Shop({
         </div>
         <input
           type="search"
-          aria-label="Search UK products"
+          aria-label="Search products or origin"
           placeholder="Search products"
           value={query}
           onChange={(e) => search(e.target.value)}
@@ -485,10 +531,11 @@ export function Shop({
                 <p className="listing-description">{p.description}</p>
               )}
               <strong>
-                {format(p.price)} / {p.kind === "Pallet" ? "pallet" : "item"}
+                {format(p.price, productCurrency(p))} /{" "}
+                {p.kind === "Pallet" ? "pallet" : "item"}
               </strong>
               <Link href={listingPath(row.id)}>
-                View details &amp; shipping →
+                View details &amp; delivery →
               </Link>
               {!row.stock ? (
                 <p>Sold out</p>
@@ -536,11 +583,27 @@ function ProductFields({
   onBusy: (value: boolean) => void;
 }) {
   const p = item?.data;
+  const [origin, setOrigin] = useState(p?.origin ?? "United Kingdom");
+  const currency = productCurrency({ origin });
   const [kind, change] = useState(p?.kind ?? "Single");
   const bulk = kind === "Pallet";
   const [basis, choose] = useState(p?.purchaseBasis ?? (bulk ? "lot" : "item"));
   return (
     <>
+      <label>
+        Buy from
+        <select
+          name="origin"
+          value={origin}
+          onChange={(e) =>
+            setOrigin(e.target.value === "China" ? "China" : "United Kingdom")
+          }
+        >
+          {origins.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      </label>
       <label>
         Sale unit
         <select
@@ -588,13 +651,15 @@ function ProductFields({
         <input type="hidden" name="purchaseBasis" value="item" />
       )}
       <Amount
-        label={"Purchase price per " + basis + " (GBP)"}
+        label={"Purchase price per " + basis + " (" + currency + ")"}
         price
         name="purchasePrice"
         value={p?.purchasePrice}
       />
       <Amount
-        label={"Selling price per " + (bulk ? "lot" : "item") + " (GBP)"}
+        label={
+          "Selling price per " + (bulk ? "lot" : "item") + " (" + currency + ")"
+        }
         price
         name="price"
         value={p?.price}
@@ -653,7 +718,7 @@ function Editor({
         {row
           ? row.data.name + " · " + (row.active ? "Active" : "Inactive")
           : type === "product"
-            ? "+ Add UK product"
+            ? "+ Add product"
             : "+ Add payment method"}
       </summary>
       <Save
@@ -755,7 +820,7 @@ export function Manage({
     <div className="shop-admin">
       <FxManager />
       <section>
-        <h2>UK products</h2>
+        <h2>Product listings</h2>
         <p>Use one unit for a single item or the number of units per pallet.</p>
         <Editor type="product" />
         {items.map((p) => (
@@ -785,6 +850,19 @@ export function Orders({
   staff: boolean;
 }) {
   const [query, search] = useState("");
+  useEffect(() => {
+    const reveal = () => {
+      if (!location.hash.startsWith("#order-")) return;
+      const entry = document.getElementById(location.hash.slice(1));
+      if (entry instanceof HTMLDetailsElement) {
+        entry.open = true;
+        entry.scrollIntoView({ block: "start" });
+      }
+    };
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, [orders]);
   const list = orders.filter((o) =>
     [o.id, o.customer, o.data.status, ...o.data.items.map((i) => i.name)]
       .join(" ")
@@ -815,7 +893,7 @@ export function Orders({
             <p>New sourcing requests will appear here.</p>
           ) : (
             <Link href="/marketplace">
-              Browse the UK marketplace <Icon name="arrow" />
+              Browse the marketplace <Icon name="arrow" />
             </Link>
           )}
         </div>
@@ -828,7 +906,7 @@ export function Orders({
             (m) => m.data.currency === d.offer?.currency,
           );
         return (
-          <details key={row.id} className="sheet">
+          <details id={"order-" + row.id} key={row.id} className="sheet">
             <summary>
               <small>
                 {row.id.slice(0, 8).toUpperCase()} ·{" "}
@@ -890,6 +968,9 @@ export function Orders({
                   <small>At request · {fxLabel(d.product.kes.fx)}</small>
                 )}
               </div>
+            )}
+            {d.product?.kes?.deliveryFx && (
+              <small>Delivery · {fxLabel(d.product.kes.deliveryFx)}</small>
             )}
             {d.budget && <p>Budget · {money(d.budget, d.currency)}</p>}
             <p>{d.notes}</p>

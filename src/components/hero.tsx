@@ -1,73 +1,57 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import port from "../../assets/port.jpg";
-import air from "../../assets/air-cargo.jpg";
-import storage from "../../assets/storage.jpg";
-import { RouteForm } from "./route-form";
-import { Icon } from "./icon";
+import Image from "next/image";
 import { BackgroundRipple } from "./background-ripple";
+import { Icon } from "./icon";
+import { StartList } from "./start-list";
+import unboxing from "../../assets/unboxing.webp";
+import shopping from "../../assets/shopping.webp";
+import market from "../../public/products/cookware.webp";
 import "./hero.css";
 
 const slides = [
   {
     theme: "sea",
-    photo: port,
-    alt: "Container ship docked alongside port cranes",
-    label: "Sea freight",
+    label: "Sourcing",
     tag: "UK & China to Kenya",
-    title: ["One contact", "from pickup", "to delivery."],
-    text: "Ship cartons or pallets by sea. We coordinate collection in the UK or China, customs clearance and delivery in Kenya.",
-    link: "Explore shipping routes",
-    href: "#destinations",
+    title: "You name it.",
+    accent: "We source it.",
+    description:
+      "Tell us what you need, from a single pair of trainers to stock for your shop. We’ll check availability and quote delivery to Kenya in KES.",
+    photo: unboxing,
+    alt: "A shopper unpacking a pair of cream and orange trainers",
+    href: "",
+    action: "",
   },
   {
     theme: "air",
-    photo: air,
-    alt: "Cargo waiting beside an aircraft",
-    label: "Air freight",
-    tag: "Time-sensitive air freight",
-    title: ["A faster route", "to Kenya", "by air."],
-    text: "Need stock or spare parts in a hurry? We’ll compare flights from the UK and China and quote your delivery to Kenya.",
-    link: "Explore air freight",
-    href: "/services/air-freight",
+    label: "Shopping",
+    tag: "Shop by link",
+    title: "Shop the UK",
+    accent: "and China.",
+    description:
+      "Choose a store, copy a product link and send it to us. We’ll handle the purchase and delivery to your town in Kenya.",
+    photo: shopping,
+    alt: "Shopping bags, headphones and a folded knit",
+    href: "/shopping",
+    action: "Explore stores",
   },
   {
-    theme: "source",
-    photo: storage,
-    alt: "Worker between rows of pallet racks",
-    label: "Sourcing",
-    tag: "Product sourcing",
-    title: ["Send a link.", "We’ll handle", "the rest."],
-    text: "Found a product in the UK or China? Share the listing and quantity. We’ll check availability and quote the cost to Kenya.",
-    link: "Request sourcing",
-    href: "/sourcing",
+    theme: "market",
+    label: "Marketplace",
+    tag: "Singles & bulk lots",
+    title: "For your home",
+    accent: "or your shop.",
+    description:
+      "Browse individual finds and wholesale lots. Compare delivery options and see the estimated total in Kenyan shillings.",
+    photo: market,
+    alt: "Cookware and matching utensils from the marketplace",
+    href: "/marketplace",
+    action: "Browse marketplace",
   },
-] as const;
-
-function Accent({ theme }: { theme: string }) {
-  if (theme === "sea") {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 360 18" preserveAspectRatio="none">
-        <path d="M-120 9 Q-90 1 -60 9 T0 9 T60 9 T120 9 T180 9 T240 9 T300 9 T360 9" />
-      </svg>
-    );
-  }
-  return theme === "air" ? (
-    <svg aria-hidden="true" viewBox="0 0 250 80">
-      <path d="M3 76 Q145 76 222 22" strokeDasharray="5 8" />
-      <path d="M248 1 231 44 227 21 204 19Z" fill="currentColor" />
-    </svg>
-  ) : (
-    <svg aria-hidden="true" viewBox="0 0 300 24">
-      <path d="M3 19Q106 -3 292 8Q197 7 82 21" />
-    </svg>
-  );
-}
-
-export function Hero({ aog }: { aog?: string }) {
+];
+export function Hero() {
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -81,61 +65,75 @@ export function Hero({ aog }: { aog?: string }) {
   const move = (step: number) =>
     setSlide((current) => (current + step + slides.length) % slides.length);
 
+  const current = slides[slide];
   return (
     <section
       className="hero showcase"
+      data-tone={current.theme}
       data-paused={paused}
       aria-roledescription="carousel"
-      aria-label="Shipping and sourcing"
+      aria-label="Ways to shop"
     >
       <BackgroundRipple />
-      {slides.map(({ theme, photo, alt }, index) => (
-        <div
-          className="scene"
-          data-tone={theme}
-          key={theme}
-          data-active={slide === index}
-          aria-hidden={slide !== index}
-        >
-          <Image src={photo} alt={alt} sizes="100vw" preload={index === 0} />
-        </div>
-      ))}
-      <div className="intro wrap">
+      <div className="wrap storefront">
         <div className="stories">
-          {slides.map(({ theme, tag, title, text, href, link }, index) => (
-            <article key={theme} data-tone={theme} inert={slide !== index}>
-              <div className="tag">{tag}</div>
+          {slides.map((item, i) => (
+            <article key={item.theme} inert={i !== slide}>
+              <div className="tag">{item.tag}</div>
               <h1>
-                <span>{title[0]}</span> <span>{title[1]}</span>{" "}
-                <em className={theme === "sea" ? "delivery" : undefined}>
-                  {title[2]}
-                  <Accent theme={theme} />
+                {item.title}{" "}
+                <em className="delivery">
+                  {item.accent}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 360 18"
+                    preserveAspectRatio="none"
+                  >
+                    <path d="M-120 9 Q-90 1 -60 9 T0 9 T60 9 T120 9 T180 9 T240 9 T300 9 T360 9" />
+                  </svg>
                 </em>
               </h1>
-              <p>{text}</p>
-              <Link
-                className="explore"
-                href={href}
-                onFocus={() => setPaused(true)}
-              >
-                {link} <Icon name="diagonal" />
-              </Link>
-              {aog && (
-                <a href={"tel:" + aog} onFocus={() => setPaused(true)}>
-                  24/7 AOG support · {aog}
-                </a>
+              <p>{item.description}</p>
+              {item.href ? (
+                <Link
+                  className="primary"
+                  href={item.href}
+                  onFocus={() => setPaused(true)}
+                >
+                  {item.action}
+                  <Icon name="arrow" />
+                </Link>
+              ) : (
+                <StartList onFocus={() => setPaused(true)} />
               )}
             </article>
           ))}
         </div>
-        <RouteForm />
+        <div className="campaign">
+          {slides.map(({ theme, photo, alt }, i) => (
+            <Image
+              key={theme}
+              src={photo}
+              alt={alt}
+              aria-hidden={slide !== i}
+              sizes="(max-width: 900px) 94vw, 44vw"
+              preload={i === 0}
+            />
+          ))}
+          <div className="kenya-note">
+            <Icon name="destination" />
+            <div>
+              <small>Deliver to</small>Kenya
+            </div>
+          </div>
+        </div>
         <div
           className="gallery"
           data-tone={slides[slide].theme}
           role="group"
-          aria-label="Freight gallery"
+          aria-label="Shopping highlights"
         >
-          <button aria-label="Previous photograph" onClick={() => move(-1)}>
+          <button aria-label="Previous slide" onClick={() => move(-1)}>
             <Icon name="left" />
           </button>
           <button
@@ -150,7 +148,7 @@ export function Hero({ aog }: { aog?: string }) {
               />
             </svg>
           </button>
-          <button aria-label="Next photograph" onClick={() => move(1)}>
+          <button aria-label="Next slide" onClick={() => move(1)}>
             <Icon name="arrow" />
           </button>
           <span aria-live={paused ? "polite" : "off"}>

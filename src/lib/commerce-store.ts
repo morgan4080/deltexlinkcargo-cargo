@@ -1,6 +1,6 @@
 import "server-only";
 import { lanes, settleKes } from "./pricing-store";
-import { estimates } from "./pricing";
+import { estimates, productCurrency } from "./pricing";
 import { z } from "zod";
 import { operation, type Account } from "./operations";
 import {
@@ -154,13 +154,18 @@ export async function saveCommerce(account: Account, form: FormData) {
             "Shipping rates have changed. Refresh to see the updated estimate.",
           );
         const subtotal = (Math.round(p.price * 100) * quantity) / 100;
-        const goods = await settleKes(sql, subtotal, "GBP");
-        const kes = estimate
-          ? await settleKes(sql, estimate.total, "GBP")
-          : goods;
+        const goods = await settleKes(sql, subtotal, productCurrency(p));
+        const delivery =
+          estimate &&
+          (await settleKes(sql, estimate.shipping, estimate.currency));
+        const kes = {
+          ...goods,
+          total: Math.round((goods.total + (delivery?.total ?? 0)) * 100) / 100,
+          deliveryFx: delivery?.fx,
+        };
         request = {
           mode,
-          origin: "United Kingdom",
+          origin: p.origin ?? "United Kingdom",
           currency: "KES",
           notes: z
             .string()
@@ -243,8 +248,14 @@ export async function saveCommerce(account: Account, form: FormData) {
       requireAccess(customer && previous === "Quoted");
       if (d.product) {
         const result = await sql.query(
-          "UPDATE freight.products SET stock=stock-$1,version=version+1 WHERE id=$2 AND active AND stock>=$1 AND data->>'name'=$3 AND (data->>'pack')::int=$4",
-          [d.product.quantity, d.product.id, d.items[0].name, d.product.pack],
+          "UPDATE freight.products SET stock=stock-$1,version=version+1 WHERE id=$2 AND active AND stock>=$1 AND data->>'name'=$3 AND (data->>'pack')::int=$4 AND COALESCE(data->>'origin','United Kingdom')=$5",
+          [
+            d.product.quantity,
+            d.product.id,
+            d.items[0].name,
+            d.product.pack,
+            d.origin,
+          ],
         );
         check(
           result.rowCount,

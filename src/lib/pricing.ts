@@ -43,6 +43,8 @@ export function converted(value: number, from: string, to: string, fx: Fx[]) {
   if (!source || !target) return "Rate unavailable";
   return money((value * source) / target, to);
 }
+export const productCurrency = (product: Pick<Product, "origin">) =>
+  product.origin === "China" ? "CNY" : "GBP";
 export function estimates(p: Product, qty: number, lanes: Lane[]) {
   if (
     !p.weight ||
@@ -54,7 +56,7 @@ export function estimates(p: Product, qty: number, lanes: Lane[]) {
   )
     return [];
   return lanes
-    .filter((l) => l.market === "United Kingdom" && l.currency === "GBP")
+    .filter((l) => l.market === (p.origin ?? "United Kingdom"))
     .map((l) => {
       const calc = calculate(
         {
@@ -74,8 +76,10 @@ export function estimates(p: Product, qty: number, lanes: Lane[]) {
         ...l,
         shipping: calc.total,
         total:
-          (Math.round(p.price * 100) * qty + Math.round(calc.total * 100)) /
-          100,
+          l.currency !== productCurrency(p)
+            ? undefined
+            : (Math.round(p.price * 100) * qty + Math.round(calc.total * 100)) /
+              100,
       };
     })
     .sort(

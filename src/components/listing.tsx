@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ProductGallery } from "./product-gallery";
 import type { Item } from "@/lib/commerce";
 import { listingPath } from "@/lib/commerce";
-import { converted, estimates } from "@/lib/pricing";
+import { converted, estimates, productCurrency } from "@/lib/pricing";
 import { useShipment } from "./shipment";
 import { Icon } from "./icon";
 import type { ReactNode } from "react";
@@ -40,13 +40,24 @@ export function Listing({
   const options = estimates(p, qty, market.lanes);
   const selected = options.find((l) => l.mode === preferred) ?? options[0];
   const volume = (p.length * p.width * p.height) / 1e6;
-  const fx = market.fx.find((f) => f.currency === "GBP");
+  const base = productCurrency(p);
+  const fx = market.fx.find((f) => f.currency === base);
+  const feeRate =
+    selected?.currency === "KES"
+      ? 1
+      : market.fx.find((f) => f.currency === selected?.currency)?.rate;
+  const total =
+    selected && fx && feeRate
+      ? (Math.round(p.price * qty * fx.rate * 100) +
+          Math.round(selected.shipping * feeRate * 100)) /
+        100
+      : undefined;
   const target = market.fx.find((f) => f.currency === currency);
   const complete = !!(p.weight && p.length && p.width && p.height);
   return (
     <div className="product-view">
       <div className="crumb">
-        <Link href="/marketplace">UK marketplace</Link>
+        <Link href="/marketplace">Marketplace</Link>
         <span>/</span>
         {bulk ? "Bulk pallets" : "Single items"}
       </div>
@@ -91,11 +102,11 @@ export function Listing({
           <h1>{p.name}</h1>
           <p>{p.description}</p>
           <div className="product-price">
-            {format(p.price)} <small>per {unit}</small>
+            {format(p.price, base)} <small>per {unit}</small>
           </div>
           {bulk && (
             <small>
-              {format(p.price / p.pack)} per item · Sold by the pallet
+              {format(p.price / p.pack, base)} per item · Sold by the pallet
             </small>
           )}
           <div className="buy-row">
@@ -143,8 +154,11 @@ export function Listing({
                 : "Sold out"}
             </span>
           </div>
-          <h2>Shipping to Kenya</h2>
-          <small>Estimated delivery from UK warehouse receipt</small>
+          <h2>Delivery to Kenya</h2>
+          <small>
+            Estimated delivery from warehouse receipt in{" "}
+            {p.origin === "China" ? "China" : "the UK"}
+          </small>
           {/* Scope the radio group to this listing while Next retains other route trees. */}
           <form
             className="delivery-options"
@@ -169,7 +183,7 @@ export function Listing({
                   <span>
                     <b>
                       <Icon name={mode} />
-                      {mode} freight
+                      {mode} delivery
                     </b>
                     <small>
                       {rate?.minDays && rate?.maxDays
@@ -178,9 +192,14 @@ export function Listing({
                     </small>
                   </span>
                   <span>
-                    <b>{rate ? format(rate.shipping) : "On request"}</b>
+                    <b>
+                      {rate
+                        ? format(rate.shipping, rate.currency)
+                        : "On request"}
+                    </b>
                     <small>
-                      {rate && format(rate.unit) + " / " + rate.basis}
+                      {rate &&
+                        format(rate.unit, rate.currency) + " / " + rate.basis}
                     </small>
                   </span>
                 </label>
@@ -189,30 +208,32 @@ export function Listing({
           </form>
           <div className="totals" aria-live="polite">
             <div>
-              Goods <span>{format(p.price * qty)}</span>
+              Goods <span>{format(p.price * qty, base)}</span>
             </div>
             {selected && (
               <div>
-                {selected.mode} freight · {Number((p.weight * qty).toFixed(3))}{" "}
-                kg<span>{format(selected.shipping)}</span>
+                {selected.mode} delivery ·{" "}
+                {selected.basis === "CBM"
+                  ? Number((volume * qty).toFixed(3)) + " CBM"
+                  : Number((p.weight * qty).toFixed(3)) + " kg"}
+                <span>{format(selected.shipping, selected.currency)}</span>
               </div>
             )}
             <div>
               <strong>Estimated total</strong>
               <strong>
-                {selected ? format(selected.total) : "On request"}
+                {total !== undefined ? format(total, "KES") : "On request"}
               </strong>
             </div>
           </div>
-          {currency !== "KES" && selected && fx && (
+          {currency !== "KES" && total !== undefined && fx && (
             <small>
-              Estimated payment ·{" "}
-              {converted(selected.total, "GBP", "KES", market.fx)}
+              Estimated payment · {converted(total, "KES", "KES", market.fx)}
             </small>
           )}
-          {currency !== "GBP" && fx && (
+          {currency !== base && fx && (
             <small>
-              Indicative FX · 1 GBP ≈ {format(1)} · {fx.effective}
+              Indicative FX · 1 {base} ≈ {format(1, base)} · {fx.effective}
               {target && target.effective !== fx.effective
                 ? " / " + target.effective
                 : ""}
@@ -220,8 +241,8 @@ export function Listing({
           )}
           <small>
             Payment is in KES via M-PESA or NCBA. The rate is fixed when we
-            issue your offer. Includes goods and freight only. We confirm
-            duties, local delivery and the final price before payment.
+            issue your offer. Includes goods and international delivery. We
+            confirm duties, local delivery and the final price before payment.
           </small>
           {!!row.stock &&
             checkout(
@@ -259,13 +280,13 @@ export function Listing({
       </div>
       {others.length > 0 && (
         <section className="related-items">
-          <h2>More from the UK</h2>
+          <h2>More from the marketplace</h2>
           <div>
             {others.slice(0, 3).map((o) => (
               <div key={o.id}>
                 <ProductGallery product={o.data} />
                 <Link href={listingPath(o.id)}>{o.data.name} ↗</Link>
-                <small>{format(o.data.price)}</small>
+                <small>{format(o.data.price, productCurrency(o.data))}</small>
               </div>
             ))}
           </div>

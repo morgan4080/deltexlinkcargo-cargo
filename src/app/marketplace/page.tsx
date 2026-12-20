@@ -1,6 +1,6 @@
 import { CommercePage } from "@/components/commerce-page";
 export const metadata = {
-  title: "UK marketplace | Deltex Link Cargo",
+  title: "Marketplace | Deltex Link Cargo",
   robots: { index: true },
 };
 export default function Page() {

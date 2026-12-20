@@ -20,6 +20,7 @@ export const methodSchema = z.object({
 export const productSchema = z
   .object({
     name: label,
+    origin: z.enum(origins).default("United Kingdom"),
     kind: z.enum(["Single", "Pallet"]),
     price: amount,
     purchasePrice: amount,
@@ -75,8 +76,9 @@ export const receiptSchema = z.object({ method: z.uuid(), reference: label });
 export type Method = z.infer<typeof methodSchema>;
 export type Product = Omit<
   z.infer<typeof productSchema>,
-  "purchasePrice" | "purchaseBasis" | "gallery"
+  "origin" | "purchasePrice" | "purchaseBasis" | "gallery"
 > & {
+  origin?: (typeof origins)[number];
   sample?: boolean;
   image?: string;
   gallery?: string[];
@@ -106,12 +108,15 @@ export const steps = [
 export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
   budget?: number | "";
   product?: {
-    estimate?: import("./pricing").Lane & { shipping: number; total: number };
+    estimate?: import("./pricing").Lane & { shipping: number; total?: number };
     id: string;
     pack: number;
     quantity: number;
     subtotal: number;
-    kes?: import("./pricing").Settlement & { goods: number };
+    kes?: import("./pricing").Settlement & {
+      goods: number;
+      deliveryFx?: import("./pricing").Settlement["fx"];
+    };
   };
   status: (typeof steps)[number] | "Cancelled";
   offer?: z.infer<typeof offerSchema> & {

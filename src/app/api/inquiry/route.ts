@@ -1,6 +1,4 @@
 import { inquiry, publicConfig, sendInquiry } from "@/lib/mail";
-import { receive } from "@/lib/freight-store";
-import { requestSchema } from "@/lib/freight";
 const attempts = new Map<string, number>();
 let expires = 0;
 function limited(request: Request) {
@@ -42,38 +40,6 @@ export async function POST(request: Request) {
     input = JSON.parse(raw + decoder.decode());
   } catch {
     return fail(400);
-  }
-  if (
-    typeof input === "object" &&
-    input &&
-    "key" in input &&
-    input.key === "quote"
-  ) {
-    const parsed = requestSchema.safeParse(input);
-    if (!parsed.success) return fail(400);
-    try {
-      const receipt = await receive(parsed.data);
-      const mailed = Boolean(
-        receipt.queued && process.env.RESEND_API_KEY && process.env.MAIL_FROM,
-      );
-      if (receipt.created && publicConfig().quote) {
-        const { email, body } = parsed.data;
-        await sendInquiry({
-          key: "quote",
-          email,
-          body: receipt.ref + "\n" + body,
-        }).then(
-          () => true,
-          () => false,
-        );
-      }
-      return Response.json(
-        { ok: true, ...receipt, mailed },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    } catch {
-      return fail(503);
-    }
   }
   const parsed = inquiry.safeParse(input);
   if (!parsed.success) return fail(400);

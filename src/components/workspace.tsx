@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { workspace } from "@/lib/access";
+import { db } from "@/lib/operations";
 import { loadDesk } from "@/lib/freight-store";
 import { getProfile } from "@/lib/profile";
 import { FreightDesk } from "./freight-desk";
@@ -16,7 +17,7 @@ async function Records({ staff }: { staff: boolean }) {
   if (account === undefined)
     return (
       <div className="account-card">
-        <p>Shipment information is temporarily unavailable.</p>
+        <p>Account information is temporarily unavailable.</p>
         <Link href="/">Return home</Link>
         <form action={signOut}>
           <button className="link">Sign out</button>
@@ -35,15 +36,26 @@ async function Records({ staff }: { staff: boolean }) {
     return (
       <div className="account-card">
         <p role="alert">
-          Quote records are temporarily unavailable. Please reload.
+          Order records are temporarily unavailable. Please reload.
         </p>
         <form action={signOut}>
           <button className="link">Sign out</button>
         </form>
       </div>
     );
+  const canViewOrders =
+    !staff || desk.role === "administrator" || desk.role === "operations";
+  const orders = canViewOrders
+    ? (
+        await db().query<{ id: string; name: string; status: string }>(
+          "SELECT id,data#>>'{items,0,name}' AS name,data->>'status' AS status FROM freight.orders WHERE owner=$1 OR $2 ORDER BY updated DESC LIMIT 5",
+          [account.accountId, staff],
+        )
+      ).rows
+    : null;
   return (
     <FreightDesk
+      orders={orders}
       desk={desk}
       staff={staff}
       username={profile?.name || account.username}

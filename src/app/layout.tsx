@@ -16,9 +16,9 @@ const news = localFont({
   adjustFontFallback: "Times New Roman",
 });
 export const metadata: Metadata = {
-  title: "Deltex Link Cargo | International freight forwarding",
+  title: "Deltex Link Cargo | UK & China sourcing for Kenya",
   description:
-    "Air and sea freight from the UK and China to Kenya. Shop UK products or request sourcing with Deltex Link Cargo.",
+    "Source products from the UK and China, shop by link and order individual items or bulk lots for delivery in Kenya.",
 };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

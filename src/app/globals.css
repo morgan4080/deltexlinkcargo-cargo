@@ -1850,3 +1850,263 @@ dialog:not(#workspace-menu) {
   background: var(--wash);
   border-color: var(--accent);
 }
+
+.start-list {
+  margin-top: 28px;
+  container-type: inline-size;
+}
+.start-list > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 7px 7px 18px;
+  background: white;
+  border-radius: 18px;
+  color: var(--ink);
+  box-shadow: 0 12px 34px #080c2818;
+}
+.start-list input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: 500 16px var(--font-dm);
+  height: 46px;
+  color: var(--ink);
+}
+.start-list input::placeholder {
+  color: var(--muted);
+}
+.start-list > div:focus-within {
+  box-shadow: 0 0 0 3px var(--logo-gold);
+}
+.start-list button[type="submit"]:not(.primary) {
+  background: var(--scarlet-action);
+  color: white;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 650;
+  min-height: 50px;
+  padding: 0 18px;
+  white-space: nowrap;
+}
+.start-list button[type="submit"]:not(.primary):hover {
+  background: var(--scarlet-dark);
+}
+.start-list small {
+  display: block;
+  color: inherit;
+  margin-top: 12px;
+}
+@container (max-width:455px) {
+  .start-list > div {
+    flex-wrap: wrap;
+    padding: 8px 8px 8px 14px;
+    gap: 4px 10px;
+  }
+  .start-list button {
+    flex-basis: 100%;
+    margin-left: -3px;
+  }
+  .start-list input {
+    font-size: 15px;
+  }
+}
+.discover,
+.buying-help {
+  padding-block: clamp(46px, 6vw, 90px);
+}
+.discover .row {
+  margin-bottom: 32px;
+}
+section.discover h2 {
+  margin: 0;
+}
+.discover em,
+.buying-help em {
+  color: #494398;
+}
+.discover .row a,
+.shop-invite a {
+  color: var(--scarlet-dark);
+  font-weight: 650;
+  font-size: 16px;
+  gap: 9px;
+}
+.discover .row a:hover,
+.shop-invite a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+.picks a {
+  display: block;
+  min-width: 0;
+}
+.picks a > div {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1.12;
+  border-radius: 20px;
+  overflow: hidden;
+  background: white;
+}
+.picks img {
+  object-fit: cover;
+  transition: transform 0.45s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picks a:hover img {
+    transform: scale(1.05);
+  }
+}
+.picks strong {
+  display: block;
+  margin: 14px 0 5px;
+  letter-spacing: -0.035em;
+  font-size: clamp(17px, 1.5vw, 22px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.picks span {
+  font-size: 16px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.picks small {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: white;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 30px;
+}
+.shop-invite {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 36px;
+  font-size: 17px;
+}
+.buying-help {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 6%;
+}
+.buying-help .tag {
+  color: var(--scarlet-dark);
+}
+.buying-help summary {
+  gap: 16px;
+}
+.retail {
+  padding-bottom: 72px;
+}
+.retail .hero {
+  padding: calc(var(--bar-height) + 54px) 0 64px;
+  background:
+    linear-gradient(#10132b99, transparent 46%),
+    linear-gradient(105deg, #10132b 12%, #033842 46%, #10132b24),
+    url("../../assets/shopping.webp") right 46% / 58% auto no-repeat,
+    var(--tint);
+}
+.retail h1 {
+  margin: 18px 0;
+  font-size: clamp(44px, 5vw, 74px);
+}
+.retail h1 em {
+  display: inline;
+}
+.retail .hero :is(.tag, em) {
+  color: var(--highlight);
+}
+.retail .hero p {
+  max-width: min(48%, 54ch);
+}
+.store-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 44px;
+}
+.store-grid section {
+  padding: clamp(18px, 3vw, 38px);
+  border-radius: 24px;
+  background: white;
+}
+.store-grid section h2 {
+  margin: 0 0 22px;
+  font-size: 32px;
+}
+.store-grid section > a {
+  justify-content: space-between;
+  border-top: 1px solid #dde0eb;
+  font-size: 18px;
+  min-height: 58px;
+  font-weight: 550;
+}
+.store-grid section > a:hover {
+  color: var(--accent);
+}
+.store-grid section > a svg {
+  color: var(--accent);
+}
+.store-grid .start-list > div {
+  background: var(--mist);
+}
+@media (max-width: 1023px) {
+  .picks {
+    grid-template-columns: 1fr 1fr;
+  }
+  .store-grid,
+  .buying-help {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .retail .hero {
+    background:
+      linear-gradient(95deg, #10132bea, #033842ac),
+      url("../../assets/shopping.webp") center / cover;
+  }
+  .retail .hero p {
+    max-width: 48ch;
+  }
+}
+@media (max-width: 540px) {
+  .picks {
+    gap: 22px 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .picks a > div {
+    aspect-ratio: 0.94;
+    border-radius: 14px;
+  }
+  .picks small {
+    font-size: 10px;
+    padding: 4px 7px;
+    top: 6px;
+    left: 6px;
+  }
+  .picks span {
+    font-size: 14px;
+  }
+  .shop-invite {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .store-grid section h2 {
+    font-size: 27px;
+  }
+}

@@ -4,17 +4,16 @@ import type { ContactInfo } from "./content";
 import { z } from "zod";
 export const inquiry = z
   .object({
-    key: z.enum(["quote", "contact"]),
+    key: z.literal("contact"),
     email: z.email().max(254),
     body: z.string().trim().min(1).max(16000),
   })
   .strict();
 const env = process.env;
-const recipients = { quote: env.QUOTE_TO, contact: env.CONTACT_TO };
+const recipients = { contact: env.CONTACT_TO };
 export function publicConfig(): ContactInfo {
   const enabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
   return {
-    quote: enabled && !!recipients.quote,
     contact: enabled && !!recipients.contact,
     phone: env.PUBLIC_PHONE,
     email: env.PUBLIC_EMAIL || "info@deltexlinkcargo.com",
@@ -56,17 +55,15 @@ export async function sendInquiry({
   const hash = createHash("sha256")
     .update(JSON.stringify([key, email, body]))
     .digest("hex");
-  const quote = key === "quote";
   await deliver(
     {
       to: [recipient],
       reply_to: email,
-      subject: quote ? "New freight quote request" : "New commercial inquiry",
+      subject: "New commercial inquiry",
       text: body,
     },
     hash + "-staff",
   );
-  if (quote) return;
   await deliver(
     {
       to: [email],

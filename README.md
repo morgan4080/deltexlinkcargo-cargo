@@ -1,5 +1,11 @@
 # Deltex Link Cargo
 
+## Deltex Link Cargo storefront
+
+On the `deltexlinkcargo` branch, customers describe items at /sourcing, paste UK or Chinese store links at /shopping, or browse /marketplace. Products default to UK pricing in GBP for existing inventory. China listings use CNY. Configure the applicable FX rates and delivery lanes in the staff portal before publishing. Goods and delivery convert separately to KES.
+
+Air and sea are delivery options inside an order. Old service links redirect to sourcing. Existing shipment records remain accessible in portal history.
+
 ## Production branches
 
 Push to a site branch to validate, build and deploy that site. Pull requests and

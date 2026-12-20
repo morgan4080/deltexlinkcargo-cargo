@@ -15,7 +15,7 @@ async function Login({ searchParams }: PageProps<"/login">) {
       <div className="login-intro">
         <div className="tag">{staff ? "Operations" : "Customer portal"}</div>
         <p>
-          {staff ? "From booking" : "Your freight,"}{" "}
+          {staff ? "From sourcing" : "Your orders,"}{" "}
           <em>{staff ? "to delivery." : "in one place."}</em>
         </p>
       </div>
@@ -26,8 +26,8 @@ async function Login({ searchParams }: PageProps<"/login">) {
         </h1>
         <p>
           {staff
-            ? "View the operations team’s shipment list."
-            : "View your shipments and expected delivery dates."}
+            ? "Manage requests, payments and deliveries."
+            : "Review offers, payments and delivery updates."}
         </p>
         <LoginForm
           key={String(staff)}

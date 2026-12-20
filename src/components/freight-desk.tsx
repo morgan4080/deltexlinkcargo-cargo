@@ -538,10 +538,9 @@ type Legacy = {
 };
 const sections = {
   Overview: "overview",
-  "Quote requests": "customs",
-  Shipments: "Road",
+
   History: "clock",
-  "Add a guest request": "plus",
+
   Warehouses: "storage",
   "Route rates": "swap",
   "Team access": "people",
@@ -599,6 +598,7 @@ function Team({ desk, accountId }: { desk: Desk; accountId: string }) {
   );
 }
 export function FreightDesk({
+  orders,
   desk,
   staff,
   username,
@@ -610,6 +610,7 @@ export function FreightDesk({
   username: string;
   accountId: string;
   legacy: Legacy[];
+  orders: { id: string; name: string; status: string }[] | null;
 }) {
   const [tab, setTab] = useState<Panel>("Overview");
   const [query, setQuery] = useState("");
@@ -621,9 +622,7 @@ export function FreightDesk({
   const role = desk.role;
   const tabs: Panel[] = ["Overview"];
   if (role !== "pending") {
-    if (role !== "warehouse") tabs.push("Quote requests");
-    tabs.push("Shipments", "History");
-    if (!staff) tabs.push("Add a guest request");
+    if (desk.quotes.length || legacy.length) tabs.push("History");
     if (can(role, "warehouse")) tabs.push("Warehouses");
     if (can(role, "rate")) tabs.push("Route rates");
     if (can(role, "assign")) tabs.push("Team access");
@@ -637,21 +636,14 @@ export function FreightDesk({
     setQuery("");
     window.scrollTo({ top: 0 });
   };
-  const statuses: Quote["status"][] =
-    panel === "Quote requests"
-      ? ["Requested", "Quoted"]
-      : panel === "Shipments"
-        ? ["Confirmed"]
-        : panel === "History"
-          ? ["Completed", "Cancelled", "Declined"]
-          : [
-              "Requested",
-              "Quoted",
-              "Confirmed",
-              "Completed",
-              "Cancelled",
-              "Declined",
-            ];
+  const statuses: Quote["status"][] = [
+    "Requested",
+    "Quoted",
+    "Confirmed",
+    "Completed",
+    "Cancelled",
+    "Declined",
+  ];
   const needle = query.trim().toLowerCase();
   const matches = desk.quotes.filter(
     (q) =>
@@ -671,17 +663,6 @@ export function FreightDesk({
         .toLowerCase()
         .includes(needle),
   );
-  const cards: [string, Quote["status"], Panel][] = [
-    ["New requests", "Requested", "Quote requests"],
-    [
-      staff ? "Awaiting customer" : "Ready to review",
-      "Quoted",
-      "Quote requests",
-    ],
-    ["In progress", "Confirmed", "Shipments"],
-    ["Completed", "Completed", "History"],
-  ];
-  const selectable = cards.filter(([, , name]) => tabs.includes(name));
   const filteredLegacy = legacy.filter((l) =>
     [l.reference, l.origin, l.destination, l.status]
       .join(" ")
@@ -765,7 +746,7 @@ export function FreightDesk({
               </Link>
             )}
             <Link href="/marketplace">
-              UK marketplace <Icon name="diagonal" />
+              Marketplace <Icon name="diagonal" />
             </Link>
             <Link href="/account">
               My account <Icon name="people" />
@@ -789,8 +770,8 @@ export function FreightDesk({
             <h1>
               {panel === "Overview" ? (
                 <>
-                  {staff ? "Operations" : "My freight"}{" "}
-                  <em>{staff ? "desk" : "overview"}</em>
+                  {staff ? "Operations" : "My"}{" "}
+                  <em>{staff ? "desk" : "orders"}</em>
                 </>
               ) : (
                 <em>{panel}</em>
@@ -799,8 +780,8 @@ export function FreightDesk({
           </div>
           <div className="workspace-actions">
             {!staff && (
-              <Link href="/#route">
-                <Icon name="plus" /> Request a quote
+              <Link href="/sourcing">
+                <Icon name="plus" /> Source an item
               </Link>
             )}
             <button
@@ -820,31 +801,66 @@ export function FreightDesk({
         </div>
       </div>
       <div className="workspace-width workspace-main">
-        {panel === "Overview" && role !== "pending" && (
-          <div className="workspace-counts">
-            {selectable.map(([label, key, name]) => (
-              <button
-                key={key}
-                data-status={key}
-                aria-pressed={status === key}
-                onClick={() => go(name, key)}
-              >
-                <span>
-                  {label}
-                  <Icon name="diagonal" />
-                </span>
-                <strong>
-                  {desk.quotes.filter((q) => q.status === key).length}
-                </strong>
-              </button>
-            ))}
-          </div>
-        )}
         <section className="account-card records freight-desk">
           {role === "pending" ? (
             <>
               <h2>Access pending</h2>
               <p>Ask a Deltex administrator to assign your staff role.</p>
+            </>
+          ) : panel === "Overview" ? (
+            <>
+              <div className="list-heading">
+                <h2>{orders ? "Recent orders" : "Workspace"}</h2>
+                {orders && (
+                  <Link href="/orders" className="link">
+                    {staff ? "Manage orders" : "View all orders"}{" "}
+                    <Icon name="arrow" />
+                  </Link>
+                )}
+              </div>
+              {orders && !orders.length && (
+                <div className="workspace-empty">
+                  <Icon name="Specialist" />
+                  <h3>No orders yet</h3>
+                  <p>
+                    {staff
+                      ? "New sourcing requests will appear here."
+                      : "Start a list or browse the marketplace to place your first order."}
+                  </p>
+                </div>
+              )}
+              {orders?.map((order) => (
+                <Link
+                  key={order.id}
+                  className="desk-row"
+                  href={"/orders#order-" + order.id}
+                >
+                  <strong>{order.name}</strong>
+                  <small>{order.id.slice(0, 8).toUpperCase()}</small>
+                  <b>{order.status}</b>
+                  <Icon name="diagonal" />
+                </Link>
+              ))}
+              <div className="desk-row">
+                {staff && role === "administrator" && (
+                  <Link href="/manage" className="link">
+                    Products, payments &amp; FX <Icon name="arrow" />
+                  </Link>
+                )}
+                {!staff && (
+                  <Link href="/shopping" className="link">
+                    Shop by link <Icon name="arrow" />
+                  </Link>
+                )}
+                <Link href="/marketplace" className="link">
+                  Marketplace <Icon name="arrow" />
+                </Link>
+                {staff && tabs.includes("Route rates") && (
+                  <button className="link" onClick={() => go("Route rates")}>
+                    Delivery rates
+                  </button>
+                )}
+              </div>
             </>
           ) : panel === "Warehouses" ? (
             <Warehouses items={desk.warehouses} />
@@ -856,23 +872,11 @@ export function FreightDesk({
             <AuditLog queues={desk.queues} key={reload} />
           ) : panel === "Customer emails" ? (
             <EmailLibrary queues={desk.queues} />
-          ) : panel === "Add a guest request" ? (
-            <>
-              <h2>Link your request</h2>
-              <p>Enter the single-use code from your original receipt.</p>
-              <Action kind="claim" label="Add to my requests">
-                <label>
-                  Private code
-                  <input name="code" required autoComplete="off" />
-                </label>
-              </Action>
-            </>
           ) : (
             <>
               <div className="list-heading">
                 <h2>
-                  {panel === "Overview" ? "Freight activity" : panel}{" "}
-                  <span>{matches.length}</span>
+                  {panel} <span>{matches.length}</span>
                 </h2>
                 <div className="desk-filters">
                   <label>
@@ -913,37 +917,27 @@ export function FreightDesk({
                       ? "Change your search or clear the status filter."
                       : staff
                         ? "New items will appear here as requests progress."
-                        : "Submit a quote request to start tracking your cargo."}
+                        : "Your earlier records will appear here."}
                   </p>
-                  {!staff && (
-                    <button
-                      className="link"
-                      onClick={() => go("Add a guest request")}
-                    >
-                      Add a guest request <Icon name="arrow" />
-                    </button>
-                  )}
                 </div>
               )}
-              {(panel === "Overview" || panel === "Shipments") &&
-                !status &&
-                filteredLegacy.length > 0 && (
-                  <>
-                    <h3>Other shipments</h3>
-                    {filteredLegacy.map((l) => (
-                      <article key={l.reference}>
-                        <strong>{l.reference}</strong>
-                        <span>
-                          {l.origin} → {l.destination}
-                        </span>
-                        <span>{l.status}</span>
-                        <small>
-                          {l.expectedDelivery || "Delivery date pending"}
-                        </small>
-                      </article>
-                    ))}
-                  </>
-                )}
+              {panel === "History" && !status && filteredLegacy.length > 0 && (
+                <>
+                  <h3>Other shipments</h3>
+                  {filteredLegacy.map((l) => (
+                    <article key={l.reference}>
+                      <strong>{l.reference}</strong>
+                      <span>
+                        {l.origin} → {l.destination}
+                      </span>
+                      <span>{l.status}</span>
+                      <small>
+                        {l.expectedDelivery || "Delivery date pending"}
+                      </small>
+                    </article>
+                  ))}
+                </>
+              )}
             </>
           )}
         </section>

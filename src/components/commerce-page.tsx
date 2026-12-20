@@ -17,8 +17,8 @@ const tones = {
 };
 const pages = {
   marketplace: [
-    "UK marketplace",
-    "Shop single products or whole pallets from the UK. Request a delivered price before you commit.",
+    "Product marketplace",
+    "Find individual products and bulk lots for delivery to Kenya. Check the estimated total before requesting an offer.",
   ],
   sourcing: [
     "Product sourcing",
@@ -30,7 +30,7 @@ const pages = {
   ],
   manage: [
     "Products, payments & FX",
-    "Manage UK inventory and the payment instructions customers see after accepting a quote.",
+    "Manage UK and China listings and the payment instructions customers see after accepting a quote.",
   ],
 };
 type Section = keyof typeof pages;
@@ -46,7 +46,8 @@ async function Content({ page }: { page: Section }) {
   if (page === "orders" && !account) redirect("/login?next=orders");
   if (page === "orders" && staff && !operator) redirect("/staff");
   const links = [
-    ["marketplace", "UK marketplace"],
+    ["marketplace", "Marketplace"],
+    ["shopping", "Shop by link"],
     ["sourcing", "Source a product"],
     ...(!staff || operator
       ? [["orders", staff ? "Manage orders" : "My orders"]]
@@ -97,20 +98,22 @@ async function Content({ page }: { page: Section }) {
   }
   return (
     <>
-      <div className="shop-nav">
-        {links.map(([slug, title]) => (
-          <Link
-            key={slug}
-            aria-current={page === slug ? "page" : undefined}
-            href={"/" + slug}
-          >
-            {title}
+      {account && (
+        <div className="shop-nav">
+          {links.map(([slug, title]) => (
+            <Link
+              key={slug}
+              aria-current={page === slug ? "page" : undefined}
+              href={"/" + slug}
+            >
+              {title}
+            </Link>
+          ))}
+          <Link href={staff ? "/staff" : "/portal"}>
+            {staff ? "Staff" : "Customer"} portal ↗
           </Link>
-        ))}
-        <Link href={staff ? "/staff" : "/portal"}>
-          {staff ? "Staff" : "Customer"} portal ↗
-        </Link>
-      </div>
+        </div>
+      )}
       {page === "manage" ? (
         <Manage items={items} methods={methods} />
       ) : page === "orders" ? (
@@ -133,7 +136,7 @@ export function CommercePage({ page }: { page: Section }) {
           <div className="wrap">
             <div className="tag">
               {page === "marketplace"
-                ? "UK to Kenya"
+                ? "UK & China to Kenya"
                 : page === "sourcing"
                   ? "UK & China to Kenya"
                   : "Deltex Link Cargo"}

@@ -43,6 +43,7 @@ export function ProductGallery({ product }: { product: Product }) {
           <Icon name={product.kind === "Single" ? "Specialist" : "storage"} />
         )}
         <span>
+          {product.origin === "China" ? "China" : "UK"} ·{" "}
           {product.kind === "Pallet"
             ? product.pack + " units / pallet"
             : "Single item"}

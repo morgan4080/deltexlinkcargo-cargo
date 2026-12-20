@@ -1,5 +1,11 @@
 # Deltex Link Cargo
 
+## Shopping and sourcing
+
+Lead with the three ways to buy from the UK and China for delivery to Kenya. Use a product description for sourcing, a retailer URL for shopping, and listing cards for the marketplace. Preserve the product input across carousel transitions. Pair each story with product photography, a distinct highlight colour and a clear action. Respect reduced motion and pause rotation while customers type.
+
+Use KES for payment totals. Label estimates, show the country and selling unit on listings, and make delivery an option within an order. Remove standalone freight booking from public journeys. These priorities supersede older freight-focused page examples below.
+
 ## Current site palette and interaction guidance
 
 Use the following combinations for the UK and China to Kenya site. They supersede the colour and market examples in the original prototype brief below. The shared tokens live in `src/app/globals.css`.

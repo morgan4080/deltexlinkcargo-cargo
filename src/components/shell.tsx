@@ -1,7 +1,7 @@
 import { NavigationLink as Link } from "./navigation-link";
 import { Brand } from "./icon";
-import { Header, ServiceLinks, RegionLinks, ContactButton } from "./navigation";
-import { QuoteLink } from "./shipment";
+import { Header, ContactButton } from "./navigation";
+
 import { Direct, Offices } from "./direct";
 import { publicConfig } from "@/lib/mail";
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -9,7 +9,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <a className="skip" href="#route">
-        Skip to freight quote
+        Skip to content
       </a>
       <Header />
       {children}
@@ -18,25 +18,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="columns">
             <div>
               <Brand />
-              <p>Independent international freight forwarding.</p>
+              <p>Sourcing and shopping from the UK and China to Kenya.</p>
               <Direct config={config} />
             </div>
             <div>
-              <h3>Services</h3>
-              <ServiceLinks />
+              <h3>Explore</h3>
+              <Link href="/shopping">Shopping</Link>
               <Link href="/sourcing">Sourcing</Link>
               <Link href="/marketplace">Marketplace</Link>
             </div>
             <div>
-              <h3>Routes</h3>
-              <RegionLinks />
+              <h3>Account</h3>
+              <Link href="/orders">My orders</Link>
+              <Link href="/account">Settings</Link>
             </div>
             <div>
               <h3>Company</h3>
               <Link href="/#about">About us</Link>
               <Link href="/portal">Customer portal</Link>
               <Link href="/staff">Staff sign in</Link>
-              <ContactButton /> <QuoteLink>Request a quote</QuoteLink>
+              <ContactButton />
             </div>
           </div>
           <Offices />
