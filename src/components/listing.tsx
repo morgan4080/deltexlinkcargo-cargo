@@ -145,7 +145,11 @@ export function Listing({
           </div>
           <h2>Shipping to Kenya</h2>
           <small>Estimated delivery from UK warehouse receipt</small>
-          <div className="delivery-options">
+          {/* Scope the radio group to this listing while Next retains other route trees. */}
+          <form
+            className="delivery-options"
+            onSubmit={(event) => event.preventDefault()}
+          >
             {(["Air", "Sea"] as const).map((mode) => {
               const rate = options.find((o) => o.mode === mode);
               return (
@@ -182,7 +186,7 @@ export function Listing({
                 </label>
               );
             })}
-          </div>
+          </form>
           <div className="totals" aria-live="polite">
             <div>
               Goods <span>{format(p.price * qty)}</span>
