@@ -20,8 +20,8 @@ export function EmailLibrary({ queues }: { queues: Desk["queues"] }) {
               ref: "DL-EXAMPLE",
               account: "preview",
               mode,
-              origin: "Dubai",
-              destination: mode === "Air" ? "Nairobi" : undefined,
+              origin: "China",
+              destination: "Kenya",
               total: 637.5,
               transit: "2–3 days",
               number:

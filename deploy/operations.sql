@@ -98,14 +98,14 @@ BEGIN
    IF TG_OP='UPDATE' AND OLD.owner IS DISTINCT FROM NEW.owner THEN title:='Request linked'; END IF;
    IF title='Booked' THEN title:='Quote confirmed'; END IF;
    changes:=jsonb_build_object('previous',OLD.data->>'status','status',NEW.data->>'status','version',NEW.version,
-     'mode',NEW.data#>>'{cargo,mode}','totalUSD',NEW.data#>'{offer,total}','step',event->'step');
+     'mode',NEW.data#>>'{cargo,mode}','total',NEW.data#>'{offer,total}','currency',NEW.data#>>'{offer,calculation,currency}','step',event->'step');
    SELECT i.email INTO recipient_email FROM freight.identities i JOIN freight.profiles p USING(account)
      WHERE i.account=NEW.owner AND i.kind='authenticated' AND p.email_consent=i.email;
    IF NEW.owner IS NULL THEN recipient_email:=NEW.data->>'email'; END IF;
    IF recipient_email IS NOT NULL AND NEW.ref NOT LIKE 'DEMO-%' THEN
      msg:=jsonb_build_object('ref',NEW.ref,'account',NEW.owner,'mode',NEW.data#>>'{cargo,mode}',
        'origin',NEW.data#>>'{cargo,origin}','destination',NEW.data#>>'{cargo,destination}',
-       'total',NEW.data#>'{offer,total}','transit',NEW.data#>>'{offer,transit}',
+       'total',NEW.data#>'{offer,total}','currency',NEW.data#>>'{offer,calculation,currency}','transit',NEW.data#>>'{offer,transit}',
        'number',NEW.data#>>'{tracking,number}','station',event->>'station','at',event->>'at');
      INSERT INTO freight.mail(id,recipient,kind,payload) VALUES(NEW.ref||':'||NEW.version,recipient_email,title,msg);
    END IF;
@@ -138,3 +138,63 @@ BEGIN
    EXECUTE format('CREATE TRIGGER freight_change AFTER INSERT OR UPDATE ON freight.%I FOR EACH ROW EXECUTE FUNCTION freight.log_change()',t);
  END LOOP;
 END $$;
+
+-- Deltex Link Cargo commerce. Preserve previously issued offers and rate edits.
+ALTER TABLE freight.warehouses ADD COLUMN IF NOT EXISTS allowed_modes text[] NOT NULL DEFAULT ARRAY['Air','Sea'];
+CREATE TABLE IF NOT EXISTS freight.products (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), data jsonb NOT NULL,
+ active boolean NOT NULL DEFAULT false, stock integer NOT NULL CHECK(stock>=0), version int NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS freight.payment_methods (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), data jsonb NOT NULL,
+ active boolean NOT NULL DEFAULT false, version int NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS freight.orders (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),owner text NOT NULL, data jsonb NOT NULL,
+ version int NOT NULL DEFAULT 1,updated timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS orders_owner ON freight.orders(owner,updated DESC);
+GRANT SELECT, INSERT, UPDATE ON freight.products,freight.orders,freight.payment_methods TO deltex_freight_app;
+CREATE OR REPLACE FUNCTION freight.commerce_change() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ INSERT INTO freight.audit(actor,role,action,entity,details)
+ VALUES(coalesce(nullif(current_setting('deltex.actor',true),''),session_user),
+ coalesce(nullif(current_setting('deltex.role',true),''),'system'),
+ CASE TG_TABLE_NAME WHEN 'orders' THEN 'Order · '||(NEW.data->>'status') WHEN 'products' THEN 'Product updated' ELSE 'Payment method updated' END,
+ NEW.id,jsonb_strip_nulls(jsonb_build_object('version',NEW.version,'active',to_jsonb(NEW)->'active','currency',NEW.data->>'currency','stock',to_jsonb(NEW)->'stock')));
+ RETURN NULL;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['products','payment_methods','orders'] LOOP
+ EXECUTE format('DROP TRIGGER IF EXISTS commerce_change ON freight.%I',t);
+ EXECUTE format('CREATE TRIGGER commerce_change AFTER INSERT OR UPDATE ON freight.%I FOR EACH ROW EXECUTE FUNCTION freight.commerce_change()',t);
+ END LOOP;
+END $$;
+
+CREATE TABLE IF NOT EXISTS freight.product_photos (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content bytea NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT ON freight.product_photos TO deltex_freight_app;
+
+-- KES is the fixed settlement reference, 1 KES = 1 KES.
+CREATE TABLE IF NOT EXISTS freight.fx (
+ currency text PRIMARY KEY CHECK(currency ~ '^[A-Z]{3}$' AND currency <> 'KES'),
+ rate numeric(18,8) NOT NULL CHECK(rate>0),
+ effective date NOT NULL,
+ version uuid NOT NULL DEFAULT gen_random_uuid()
+);
+GRANT SELECT,INSERT,UPDATE,DELETE ON freight.fx TO deltex_freight_app;
+CREATE OR REPLACE FUNCTION freight.fx_change() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ INSERT INTO freight.audit(actor,role,action,entity,details)
+ VALUES(coalesce(nullif(current_setting('deltex.actor',true),''),session_user),
+ coalesce(nullif(current_setting('deltex.role',true),''),'system'),
+ 'FX '||TG_OP,coalesce(NEW.currency,OLD.currency),
+ jsonb_build_object('previous',OLD.rate,'rate',NEW.rate,'effective',NEW.effective));
+ RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS fx_change ON freight.fx;
+CREATE TRIGGER fx_change AFTER INSERT OR UPDATE OR DELETE ON freight.fx FOR EACH ROW EXECUTE FUNCTION freight.fx_change();

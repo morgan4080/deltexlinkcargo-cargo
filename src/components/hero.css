@@ -1,0 +1,214 @@
+.showcase .scene {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  opacity: 0;
+  background: var(--tint);
+  transition: opacity 1s ease;
+  overflow: hidden;
+}
+.showcase .scene[data-active="true"] {
+  opacity: 1;
+  z-index: -2;
+}
+.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #080d23bb, #080c2238 56%, transparent),
+    linear-gradient(180deg, #10132bee, transparent 45%, #080923aa),
+    linear-gradient(115deg, var(--tint), transparent 96%);
+}
+.showcase .intro {
+  align-items: center;
+  padding: 56px 0 60px;
+  gap: 30px 6%;
+}
+.showcase .quote {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+.stories {
+  display: grid;
+}
+.stories article {
+  grid-area: 1 / 1;
+  padding: 0;
+}
+.stories article[inert] {
+  opacity: 0;
+  visibility: hidden;
+}
+.stories .tag,
+.stories em {
+  color: var(--highlight);
+}
+.stories .tag::before {
+  background: linear-gradient(115deg, var(--mark) 12px, currentColor 12px);
+}
+.stories h1 {
+  margin: 22px 0 32px;
+  font-size: clamp(48px, 5.5vw, 82px);
+}
+.stories h1 span {
+  display: block;
+}
+.stories em {
+  position: relative;
+  width: fit-content;
+  padding-bottom: 0.1em;
+}
+.stories em:not(.delivery) svg {
+  position: absolute;
+  width: 108%;
+  height: auto;
+  left: 0;
+  bottom: -0.12em;
+  color: var(--mark);
+  stroke-width: 4;
+}
+.stories [data-tone="air"] em svg {
+  width: 139%;
+  bottom: -0.14em;
+  stroke-width: 2.5;
+}
+.stories .explore {
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 12px;
+}
+.stories .explore svg {
+  color: var(--mark);
+}
+.stories .explore:hover svg {
+  transform: translate(3px, -3px);
+}
+.showcase .gallery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.showcase .gallery button {
+  border: 1px solid #ffffff82;
+  border-radius: 50%;
+  width: 44px;
+  background: #090c2338;
+  backdrop-filter: blur(8px);
+}
+.showcase .gallery button:hover {
+  color: var(--ink);
+  background: var(--highlight);
+}
+.gallery span {
+  margin-left: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  width: 158px;
+  background: linear-gradient(#ffffff50 0 0) bottom / 100% 2px no-repeat;
+}
+.gallery i {
+  display: block;
+  height: 2px;
+  background: var(--highlight);
+  margin-top: 7px;
+  transform-origin: left;
+  animation: slide-duration 8s linear both;
+}
+.showcase[data-paused="true"] :is(.gallery i, .scene img) {
+  animation-play-state: paused;
+}
+@keyframes slide-duration {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-active="false"] img {
+    transition: transform 1s ease;
+  }
+  .scene[data-active="true"] img {
+    animation: scene-zoom 10s ease-out both;
+  }
+  .stories article[inert] {
+    transition:
+      opacity 260ms ease,
+      visibility 0s 260ms;
+  }
+  .stories article:not([inert]) :is(.tag, h1 span, em, p, .explore) {
+    animation: reveal-copy 740ms cubic-bezier(0.18, 0.82, 0.2, 1) 180ms both;
+  }
+  .stories article:not([inert]) h1 span {
+    animation-delay: 240ms;
+  }
+  .stories article:not([inert]) h1 span + span {
+    animation-delay: 310ms;
+  }
+  .stories article:not([inert]) em {
+    animation-delay: 380ms;
+  }
+  .stories article:not([inert]) p {
+    animation-delay: 450ms;
+  }
+  .stories article:not([inert]) .explore {
+    animation-delay: 520ms;
+  }
+}
+@keyframes scene-zoom {
+  from {
+    transform: scale(1.08);
+  }
+}
+@keyframes reveal-copy {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase .scene {
+    transition: none;
+  }
+}
+@media (max-width: 1023px) {
+  .showcase .intro {
+    padding: 44px 0;
+    gap: 24px;
+  }
+  .showcase .quote {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .stories h1 {
+    font-size: min(11vw, 76px);
+    margin: 18px 0 26px;
+  }
+  .scene img {
+    height: 65%;
+  }
+  .scene::after {
+    background:
+      linear-gradient(#10132b99, transparent 18%),
+      linear-gradient(180deg, transparent 38%, var(--tint) 65%),
+      linear-gradient(110deg, #080d23df, #090f2433),
+      linear-gradient(90deg, var(--tint), transparent 98%);
+  }
+}
+@media (max-width: 540px) {
+  .showcase .intro {
+    padding: 34px 0;
+    gap: 18px;
+  }
+  .gallery span {
+    font-size: 12px;
+    margin-left: 4px;
+    width: 130px;
+  }
+}

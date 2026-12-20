@@ -91,7 +91,7 @@ export default async function ServicePage({ params }: Props) {
   const aog = publicConfig().aog;
   return (
     <Shell>
-      <main className="service-page">
+      <main className="service-page" data-tone={service.mode.toLowerCase()}>
         <section className="hero service-hero">
           <BackgroundRipple />
           <div className="wrap">
@@ -100,6 +100,9 @@ export default async function ServicePage({ params }: Props) {
                 <Link href="/">Home</Link>
                 <span>/</span>
                 <Link href="/#services">Services</Link>
+              </div>
+              <div className="tag service-tag">
+                <Icon name={service.mode} /> UK & China to Kenya
               </div>
               <h1>
                 {first} <em>{rest.join(" ")}</em>
@@ -111,10 +114,9 @@ export default async function ServicePage({ params }: Props) {
                 </QuoteLink>
                 <a href="#options">Compare options ↓</a>
               </div>
-              {aog &&
-                (service.mode === "Air" || service.mode === "Specialist") && (
-                  <a href={"tel:" + aog}>24/7 AOG support · {aog}</a>
-                )}
+              {aog && service.mode === "Air" && (
+                <a href={"tel:" + aog}>24/7 AOG support · {aog}</a>
+              )}
             </div>
             <Image
               src={info.image}

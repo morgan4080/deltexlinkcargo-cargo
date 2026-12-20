@@ -1,0 +1,30 @@
+"use server";
+import { workspace } from "@/lib/access";
+import { CommerceError, saveCommerce } from "@/lib/commerce-store";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+export async function submitCommerce(form: FormData) {
+  try {
+    const account = await workspace();
+    if (!account) return { error: "Sign in again before saving." };
+    const message = await saveCommerce(account, form);
+    for (const route of [
+      "/orders",
+      "/marketplace",
+      "/manage",
+      "/portal",
+      "/staff",
+    ])
+      revalidatePath(route);
+    return { message };
+  } catch (e) {
+    return {
+      error:
+        e instanceof CommerceError
+          ? e.message
+          : e instanceof ZodError
+            ? "Check quantities, amounts, links and required fields. Singles contain one unit. Pallets contain at least two."
+            : "Could not save. Reload to check the latest status.",
+    };
+  }
+}

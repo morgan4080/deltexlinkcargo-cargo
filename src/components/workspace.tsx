@@ -54,7 +54,7 @@ async function Records({ staff }: { staff: boolean }) {
 }
 export function Workspace({ staff = false }: { staff?: boolean }) {
   return (
-    <main className="workspace">
+    <main className="workspace" data-tone={staff ? "air" : "sea"}>
       <Suspense fallback={<p>Loading your workspace…</p>}>
         <Records staff={staff} />
       </Suspense>

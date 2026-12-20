@@ -49,7 +49,7 @@ Read the [digital service review](docs/digital-service-review.md) for the KITH c
 On a fresh local installation, run `node scripts/setup-freight.mjs` after CMS setup with PGUSER and PGPASSWORD set for a local PostgreSQL administrator. This creates the freight schema and a separate runtime role, then appends FREIGHT_DATABASE_URL to the ignored root .env.local. Keep that credential private. Rebuild the CMS after controller changes. The authenticated workspace supplies the stable Strapi user document ID. Next.js uses it for ownership checks. Existing CMS shipments remain separate.
 
 1. In Staff → Warehouses, add locations in the supported markets. Disabling a location removes its lanes from future offers.
-2. In Route rates, price each direction separately in USD. Air uses gross kg, sea uses summed cubic metres, road uses a dispatch charge plus route kilometres, and specialist uses a handling charge plus gross kg. Quantities round up to 0.001 units. Customs and storage use a staff-entered fixed fee.
+2. Price eligible UK and China origins to Kenya. UK air and sea use GBP/kg. China air uses USD/kg and sea uses KES/CBM.
 3. Submit a request while signed in or save the private one-time code and redeem it in the customer portal. A reference or matching email alone grants no access.
 4. Staff select a lane, enter scope and transit time, then issue the offer. Review the route against the requested addresses. The customer can confirm or decline. Refresh to see the latest changes.
 5. Confirmation creates the booking. Staff record the carrier reference and advance events in sequence. Times are recorded in UTC. The tracker represents the entire consignment. Events are entered manually.
@@ -82,11 +82,19 @@ The top-right profile and the menu link to `/account` for customers and staff. U
 
 WhatsApp, email and SMS are independent opt-ins, initially off. Changing the mobile number in the form resets both phone choices. WhatsApp and SMS preferences are stored only. There is no delivery integration for either channel yet. Customer quote and shipment emails require consent for the current sign-in email. Withdrawing consent suppresses pending lifecycle emails. Account welcome messages, guest requests and internal staff copies are separate. Audit events capture the account ID, time, preferences and whether the phone changed, without recording the number.
 
-### Local portal samples
+### Link branch commerce
 
-With local Strapi running and the development customer login in the ignored `.env.portal-development`, run `npm run seed:freight`. The script targets the local `deltex_cms` database. It inserts missing samples and preserves existing rates, warehouse availability and quote progress. All prices, addresses, carrier references and events are illustrative.
+On this branch use `npm run setup:operations` after Strapi starts. Run `npm run setup:commerce` to populate the local database from the private, ignored `.env.link-data.json`. If missing, the script uses placeholder data in `scripts/link-data.example.json`. The private file holds a warehouses array of [market, name, address, accepted modes] rows ordered Hayes, Guangzhou sea, Yiwu sea, Guangzhou air, Kenya delivery, plus a methods array with name, kind, provider, account, currency and instructions. The local script adds inactive payment examples and four sample listings without overwriting edits. Keep the private file outside source control.
 
-Use separate browser profiles for the staff and customer sessions. Search for `DEMO-101` on the staff side and issue a Dubai (DXB) to Nairobi (NBO) air quote. Refresh the customer portal, confirm the quote, then refresh the staff view to enter a sample AWB and record milestones. Use `DEMO-201` for an offer awaiting confirmation, `DEMO-306` for arrival and `DEMO-309` for delivery.
+Before the first production push, install the reviewed Link branch provisioning changes on the Link host using the setup script without a key argument. This applies the commerce migration and refreshes trusted SQL and the release helper. Configure production locations, rates, verified payment methods and real listings separately. Do not run the local demo script on production.
+
+In Products, payments & FX, open Exchange rates to manage KES per unit of foreign currency. KES is fixed at 1. A GBP entry is necessary for catalogue conversions. These are display estimates only. Issued quotes, payments and accepted orders retain their stated currency. The local bootstrap uses [CBK indicative rates for 1 December 2026](https://www.centralbank.go.ke/uploads/cbk_indicative_rates/1400547576_CBK%20INDICATIVE%20RATES.pdf) and has no automatic market feed.
+
+Each UK listing records kg and dimensions in cm for one packed sale unit (one pallet for bulk). UK air and sea rates bill gross weight. The product page uses the lowest active eligible rate per mode, with a time range from warehouse receipt. Set minimum and maximum delivery days in Staff → Route rates. The initial packed measurements, 5–10 air days and 35–55 sea days are estimates. Confirm these and the catalogue imagery before publication. Run the trusted setup script before deploying to migrate the FX table.
+
+Product configuration supports up to ten JPEG, PNG or WebP uploads (8 MB per file) or HTTPS links. Uploads are converted to WebP in PostgreSQL. The first photo is the cover. Staff record the GBP purchase cost per item or, for pallets, per lot. Selling prices are per item for singles and per lot for pallets. The public catalogue excludes purchase costs. Each purchase request includes a stable link to the listing and captures the selling subtotal at submission.
+
+Customers start at /sourcing or /marketplace and follow requests at /orders. Links supply editable names from URL paths. Staff verify availability and issue delivered prices. Administrators manage listings and payment details at /manage. Payment references require manual verification. Enable a method for the offer currency before collecting payment. Operations staff handle offers and fulfillment. The customer must accept an offer before stock is reserved.
 
 ## Structure
 

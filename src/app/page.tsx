@@ -33,37 +33,8 @@ export default function Home() {
   return (
     <Shell>
       <main>
-        <Hero>
-          <article>
-            <div className="tag">International freight forwarding</div>
-            <h1>
-              One contact <br />
-              from pickup{" "}
-              <em className="delivery">
-                to delivery.
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 360 18"
-                  preserveAspectRatio="none"
-                >
-                  <path d="M-120 9 Q-90 1 -60 9 T0 9 T60 9 T120 9 T180 9 T240 9 T300 9 T360 9" />
-                </svg>
-              </em>
-            </h1>
-            <p>
-              We coordinate air, sea and road freight between Africa, the Middle
-              East and markets worldwide, including customs clearance and final
-              delivery.
-            </p>
-            <a className="explore" href="#destinations">
-              Explore destinations <Icon name="diagonal" />
-            </a>
-            {config.aog && (
-              <a href={"tel:" + config.aog}>24/7 AOG support · {config.aog}</a>
-            )}
-          </article>
-        </Hero>
-        <section className="white" id="services">
+        <Hero aog={config.aog} />
+        <section className="white" id="services" data-tone="sea">
           <div className="wrap split">
             <div>
               <div className="tag">Our services</div>
@@ -82,7 +53,7 @@ export default function Home() {
           </div>
         </section>
         <Directory />
-        <section id="about">
+        <section id="about" data-tone="air">
           <Contours />
           <BackgroundRipple variant="contours" />
           <div className="wrap">
@@ -104,8 +75,8 @@ export default function Home() {
                 customs clearance.
               </li>
               <li>
-                <h3>Transport</h3>We move your cargo by air, sea or road along
-                your agreed route.
+                <h3>Transport</h3>We move your cargo by air or sea along your
+                agreed route.
               </li>
               <li>
                 <h3>Deliver</h3>Our local agents handle import clearance and
@@ -114,7 +85,7 @@ export default function Home() {
             </ol>
           </div>
         </section>
-        <section className="white">
+        <section className="white" data-tone="air">
           <div className="wrap split faq">
             <Image
               loading="lazy"
@@ -151,7 +122,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-        <section className="mist closing">
+        <section className="mist closing" data-tone="source">
           <BackgroundRipple variant="mist" />
           <div className="wrap row">
             <h2>

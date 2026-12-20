@@ -4,16 +4,6 @@ import { useState } from "react";
 import type { Service } from "@/lib/content";
 
 import { RouteForm } from "./route-form";
-const warehouse = [
-  ["Storage location", "City or region"],
-  ["Stock volume", "Pallets, units or cubic metres"],
-  ["Storage period", "Expected duration or dates"],
-];
-const customs = [
-  ["Clearance location", "Country, port or airport"],
-  ["Country of origin", "Where the goods were made"],
-  ["Shipment status", "Planned, in transit or arrived"],
-];
 export function ServicePlanner({
   service,
   options,
@@ -22,16 +12,9 @@ export function ServicePlanner({
   options: [string, string][];
 }) {
   const [option, setOption] = useState("");
-  const [values, setValues] = useState<Record<string, string>>({});
-  const fields = service.mode
-    ? null
-    : service.slug === "customs-clearance"
-      ? customs
-      : warehouse;
   const request = {
     service,
     option: option || "Recommend an option",
-    inputs: fields?.map(([key]) => key + ": " + (values[key] ?? "").trim()),
   };
   return (
     <section className="mist planner" id="options">
@@ -75,21 +58,6 @@ export function ServicePlanner({
               ))}
             </select>
           </label>
-          {fields?.map(([name, hint]) => (
-            <label className="service-input" key={name}>
-              {name}
-              <input
-                name={name}
-                required
-                pattern=".*\S.*"
-                placeholder={hint}
-                value={values[name] ?? ""}
-                onChange={(e) =>
-                  setValues({ ...values, [name]: e.target.value })
-                }
-              />
-            </label>
-          ))}
           {option === "Aircraft on Ground" && (
             <small>
               For immediate dispatch, use the 24/7 AOG channel. This form is for

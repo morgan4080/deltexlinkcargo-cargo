@@ -18,11 +18,15 @@ const news = localFont({
 export const metadata: Metadata = {
   title: "Deltex Link Cargo | International freight forwarding",
   description:
-    "Door-to-door air, sea and road freight between Africa, the Middle East and global markets. Plan your shipment with Deltex Link Cargo.",
+    "Air and sea freight from the UK and China to Kenya. Shop UK products or request sourcing with Deltex Link Cargo.",
 };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={dm.variable + " " + news.variable}>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={dm.variable + " " + news.variable}
+    >
       <body id="top">
         <ShipmentProvider config={publicConfig()}>{children}</ShipmentProvider>
       </body>

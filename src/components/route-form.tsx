@@ -1,7 +1,7 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { services, type ServiceRequest } from "@/lib/content";
-import { LocationField } from "./location-field";
+import { origins } from "@/lib/content";
 import { Icon } from "./icon";
 import { useShipment } from "./shipment";
 export function RouteForm({
@@ -11,68 +11,16 @@ export function RouteForm({
   request?: ServiceRequest;
   children?: ReactNode;
 }) {
-  const { route, setRoute, open } = useShipment();
+  const { prices, route, setRoute, open } = useShipment();
   const { mode, origin, destination } = route;
-  const [notice, setNotice] = useState("");
-  const [errorField, setInvalid] = useState("");
-  const invalid =
-    origin.trim() &&
-    destination.trim() &&
-    origin.trim().toLowerCase() !== destination.trim().toLowerCase()
-      ? ""
-      : errorField;
-  function clear() {
-    setInvalid("");
-    setNotice("");
-  }
   return (
     <form
       className="quote"
       id="route"
       autoComplete="off"
-      onMouseDownCapture={(event) => {
-        // Keep the suggestions in place until the pressed button receives its click.
-        if (
-          event.target instanceof Element &&
-          event.target.closest("button") &&
-          event.currentTarget.querySelector(".location-field input:focus")
-        )
-          event.preventDefault();
-      }}
-      onClickCapture={(event) => {
-        if (event.target instanceof Element)
-          event.target.closest("button")?.focus();
-      }}
       onSubmit={(event) => {
         event.preventDefault();
-        clear();
-        if (request?.inputs) {
-          open({ kind: "quote", request });
-          return;
-        }
-        const a = origin.trim(),
-          b = destination.trim();
-        if (!a || !b || a.toLowerCase() === b.toLowerCase()) {
-          const field = !a ? "origin" : "destination";
-          setInvalid(field);
-          setNotice(
-            !a
-              ? "Enter an origin."
-              : !b
-                ? "Enter a destination."
-                : "Choose a destination different from the origin.",
-          );
-          event.currentTarget
-            .querySelector<HTMLInputElement>("[name=" + field + "]")
-            ?.focus();
-          return;
-        }
-        setRoute({
-          ...route,
-          mode: request?.service.mode ?? mode,
-          origin: a,
-          destination: b,
-        });
+        setRoute({ ...route, mode: request?.service.mode ?? mode });
         open({ kind: "quote", request });
       }}
     >
@@ -94,7 +42,7 @@ export function RouteForm({
             {services.map(
               ({ mode: m }) =>
                 m && (
-                  <label key={m} className="mode">
+                  <label key={m} data-tone={m.toLowerCase()} className="mode">
                     <input
                       type="radio"
                       name="mode"
@@ -113,44 +61,43 @@ export function RouteForm({
           </div>
         </fieldset>
       )}
-      {!request?.inputs && (
-        <div className="pair">
-          {(["origin", "destination"] as const).map((key) => (
-            <LocationField
-              key={key}
-              name={key}
-              value={route[key]}
-              invalid={invalid === key}
-              onChange={(value) => {
-                clear();
-                setRoute({ ...route, [key]: value });
-              }}
-            />
-          ))}
-          <button
-            className="swap"
-            type="button"
-            aria-label="Swap origin and destination"
-            onClick={() => {
-              setRoute({ ...route, origin: destination, destination: origin });
-              setInvalid("");
-              setNotice("Origin and destination swapped.");
-            }}
+      <div className="lane-select">
+        <label>
+          <Icon name="origin" />
+          Origin
+          <select
+            required
+            name="origin"
+            value={origin}
+            onChange={(e) => setRoute({ ...route, origin: e.target.value })}
           >
-            <Icon name="swap" />
-          </button>
-        </div>
-      )}
+            <option value="">Choose origin</option>
+            {origins.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+          <Icon name="down" />
+        </label>
+        <span className="lane-direction" aria-hidden="true">
+          <Icon name="arrow" />
+        </span>
+        <label>
+          <Icon name="destination" />
+          Destination
+          <input readOnly name="destination" value={destination} />
+        </label>
+      </div>
+      {prices[origin]
+        ?.filter((p) => p.startsWith(request?.service.mode ?? mode))
+        .map((p) => (
+          <small className="lane-price" key={p}>
+            {p}
+          </small>
+        ))}
       <button className="primary">
         Continue to cargo details <Icon name="arrow" />
       </button>
-      <output
-        id="route-status"
-        className={invalid ? "error" : ""}
-        aria-live="polite"
-      >
-        {errorField && !invalid ? "" : notice}
-      </output>
+
       <div className="note">
         <Icon name="clock" />
         Quote response within two business hours

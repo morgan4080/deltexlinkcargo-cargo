@@ -36,7 +36,17 @@ export async function signIn(_: string, data: FormData) {
     path: "/",
     maxAge: 28800,
   });
-  redirect(staff ? "/staff" : "/portal");
+  const next = String(data.get("next"));
+  redirect(
+    staff
+      ? "/staff"
+      : ["orders", "marketplace", "sourcing"].includes(next) ||
+          /^marketplace\?listing=[a-f0-9-]{36}(&qty=\d{1,5}&mode=(Air|Sea))?$/.test(
+            next,
+          )
+        ? "/" + next
+        : "/portal",
+  );
 }
 export async function signOut() {
   const account = await workspace().catch(() => null);

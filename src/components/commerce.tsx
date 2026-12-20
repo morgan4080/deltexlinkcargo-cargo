@@ -1,0 +1,975 @@
+"use client";
+import { useShipment } from "./shipment";
+import { Listing } from "./listing";
+import { FxManager } from "./fx-manager";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import {
+  useEffect,
+  useState,
+  useTransition,
+  useRef,
+  type ReactNode,
+} from "react";
+import { submitCommerce } from "@/app/commerce-actions";
+import { origins } from "@/lib/content";
+import { money, modes } from "@/lib/freight";
+import {
+  currencies,
+  steps,
+  type Item,
+  type Order,
+  type Payment,
+} from "@/lib/commerce";
+import { GalleryEditor, ProductGallery } from "./product-gallery";
+import { listingPath } from "@/lib/commerce";
+import { Icon } from "./icon";
+
+export function Save({
+  action,
+  label,
+  row,
+  children,
+  onSave,
+  beforeSubmit,
+  disabled = false,
+}: {
+  disabled?: boolean;
+  beforeSubmit?: (form: HTMLFormElement) => boolean;
+  action: string;
+  label: string;
+  row?: { id: string; version: number };
+  children?: ReactNode;
+  onSave?: () => void;
+}) {
+  const [busy, start] = useTransition(),
+    [result, setResult] = useState<{ message?: string; error?: string }>({});
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        if (beforeSubmit && !beforeSubmit(form)) return;
+        const data = new FormData(form);
+        setResult({});
+        start(async () => {
+          try {
+            const r = await submitCommerce(data);
+            setResult(r);
+            if (r.message) {
+              if (!row) form.reset();
+              if (action.startsWith("fx-"))
+                window.dispatchEvent(new Event("deltex-rates"));
+              onSave?.();
+            }
+          } catch {
+            setResult({
+              error: "Check your connection and refresh before trying again.",
+            });
+          }
+        });
+      }}
+    >
+      <input type="hidden" name="action" value={action} />
+      {row && (
+        <>
+          <input type="hidden" name="id" value={row.id} />
+          <input type="hidden" name="version" value={row.version} />
+        </>
+      )}
+      {children}
+      <button
+        className={
+          action === "cancel" || action === "reject" ? "light" : "primary"
+        }
+        disabled={busy || disabled}
+      >
+        {busy ? "Saving…" : label}
+      </button>
+      {result.error && <p role="alert">{result.error}</p>}
+      {result.message && (
+        <p role="status">
+          {result.message}{" "}
+          {["source", "buy"].includes(action) && (
+            <Link href="/orders">View orders →</Link>
+          )}
+        </p>
+      )}
+    </form>
+  );
+}
+function Select({
+  name,
+  label,
+  list,
+  value,
+}: {
+  name: string;
+  label: string;
+  list: readonly string[];
+  value?: string;
+}) {
+  return (
+    <label>
+      {label}
+      <select name={name} defaultValue={value}>
+        {list.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function Amount({
+  name,
+  label,
+  value,
+  min = 1,
+  optional = false,
+  price = false,
+}: {
+  name: string;
+  label: string;
+  value?: number;
+  min?: number;
+  optional?: boolean;
+  price?: boolean;
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        name={name}
+        type="number"
+        required={!optional}
+        min={price ? 0.01 : min}
+        max={price ? 1e8 : name === "stock" ? 1e6 : 1e4}
+        step={price ? ".01" : "1"}
+        defaultValue={value}
+      />
+    </label>
+  );
+}
+function Mode() {
+  return <Select name="mode" label="Shipping to Kenya" list={modes} />;
+}
+function Currency({ value }: { value?: string }) {
+  return (
+    <Select name="currency" label="Currency" list={currencies} value={value} />
+  );
+}
+function SignIn({ page }: { page: string }) {
+  return (
+    <Link className="primary" href={"/login?next=" + encodeURIComponent(page)}>
+      Customer sign in <Icon name="arrow" />
+    </Link>
+  );
+}
+export function Source({ customer }: { customer: boolean }) {
+  const [lines, setLines] = useState([1]);
+  const serial = useRef(1);
+  const formArea = useRef<HTMLElement>(null);
+  const router = useRouter();
+  const [draftError, warn] = useState("");
+  const [links, setLinks] = useState("");
+  const [prefill, fill] = useState<
+    Record<number, { name: string; url: string }>
+  >({});
+  const [restore, setRestore] = useState<[string, string][]>([]);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = sessionStorage.getItem("deltex-sourcing");
+        if (!saved) return;
+        const draft = JSON.parse(saved);
+        if (Date.now() - draft.at > 3600000) {
+          sessionStorage.removeItem("deltex-sourcing");
+          return;
+        }
+        serial.current = draft.count;
+        setLines(Array.from({ length: draft.count }, (_, i) => i + 1));
+        setRestore(draft.fields);
+      } catch {
+        warn("Unable to restore a draft in this browser.");
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    if (!restore.length || !formArea.current) return;
+    const entries = [...restore];
+    formArea.current
+      .querySelectorAll<HTMLInputElement>(
+        "input:not([type=hidden]),select,textarea",
+      )
+      .forEach((el) => {
+        const index = entries.findIndex(([name]) => el.name === name);
+        if (index >= 0) el.value = entries.splice(index, 1)[0][1];
+      });
+    if (customer) sessionStorage.removeItem("deltex-sourcing");
+  }, [restore, customer]);
+  function addLinks() {
+    const urls = Array.from(new Set(links.trim().split(/\s+/).filter(Boolean)));
+    if (
+      !urls.length ||
+      urls.some(
+        (url) =>
+          !/^https?:\/\//i.test(url) || !URL.canParse(url) || url.length > 1200,
+      )
+    ) {
+      warn("Enter a valid product link on each line.");
+      return;
+    }
+    const empty =
+      lines.length === 1 &&
+      Array.from(
+        formArea.current!.querySelectorAll<HTMLInputElement>(
+          "[name=url],[name=name],[name=details]",
+        ),
+      ).every((el) => !el.value);
+    if (urls.length + (empty ? 0 : lines.length) > 20) {
+      warn("Use up to 20 items per request.");
+      return;
+    }
+    const values = { ...prefill };
+    const added = urls.map((url) => {
+      const parsed = new URL(url);
+      const slug = parsed.pathname.split("/").filter(Boolean).pop() ?? "";
+      const id = ++serial.current;
+      values[id] = {
+        url,
+        name: slug
+          .replace(/\.(html?|aspx)$/i, "")
+          .replace(/[-_]+/g, " ")
+          .slice(0, 120),
+      };
+      return id;
+    });
+    fill(values);
+    setLines(empty ? added : [...lines, ...added]);
+    setLinks("");
+    warn("");
+  }
+  return (
+    <div className="shop-split">
+      <section ref={formArea} className="sheet">
+        <h2>What do you need?</h2>
+        <p>
+          Paste one product link per line, or enter the details manually. Check
+          names suggested from links before sending.
+        </p>
+        <label>
+          Product links
+          <textarea
+            placeholder="https://…"
+            value={links}
+            onChange={(e) => setLinks(e.target.value)}
+          />
+        </label>
+        <button type="button" className="light" onClick={addLinks}>
+          Add links to list
+        </button>
+        {draftError && <p role="alert">{draftError}</p>}
+        {!customer && (
+          <p>
+            You can prepare a list first. Sign in to submit it. Your draft stays
+            in this tab for up to an hour.
+          </p>
+        )}
+        <Save
+          action="source"
+          label={customer ? "Submit sourcing request" : "Save draft & sign in"}
+          beforeSubmit={(form) => {
+            if (links.trim()) {
+              warn("Add the pasted links to your list first.");
+              return false;
+            }
+            if (customer) return true;
+            try {
+              sessionStorage.setItem(
+                "deltex-sourcing",
+                JSON.stringify({
+                  at: Date.now(),
+                  count: lines.length,
+                  fields: Array.from(new FormData(form)),
+                }),
+              );
+              router.push("/login?next=sourcing");
+            } catch {
+              warn("Enable session storage to save a draft, or sign in first.");
+            }
+            return false;
+          }}
+          onSave={() => {
+            setLines([++serial.current]);
+            fill({});
+            warn("");
+          }}
+        >
+          <fieldset>
+            <div className="shop-fields">
+              <Select name="origin" label="Buy from" list={origins} />
+              <Mode />
+            </div>
+            {lines.map((id, i) => (
+              <div className="source-item" key={id}>
+                <div className="row">
+                  <h3>Item {i + 1}</h3>
+                  {lines.length > 1 && (
+                    <button
+                      type="button"
+                      className="light"
+                      onClick={() => setLines(lines.filter((k) => k !== id))}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <label>
+                  Product link (optional)
+                  <input
+                    type="url"
+                    placeholder="https://…"
+                    name="url"
+                    defaultValue={prefill[id]?.url}
+                    maxLength={1200}
+                  />
+                </label>
+                <div className="shop-fields">
+                  <label>
+                    Product name
+                    <input
+                      required
+                      name="name"
+                      maxLength={120}
+                      defaultValue={prefill[id]?.name}
+                    />
+                  </label>
+                  <Amount name="quantity" label="Quantity" value={1} />
+                </div>
+                <label>
+                  Size, colour or alternatives
+                  <textarea name="details" maxLength={900} />
+                </label>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="light"
+              disabled={lines.length >= 20}
+              onClick={() => setLines([...lines, ++serial.current])}
+            >
+              + Add another item
+            </button>
+            <div className="shop-fields">
+              <Amount
+                name="budget"
+                optional
+                price
+                label="Total budget (optional)"
+              />
+              <Currency />
+            </div>
+            <label>
+              Delivery location in Kenya and special requests
+              <textarea name="notes" maxLength={900} />
+            </label>
+          </fieldset>
+        </Save>
+      </section>
+      <aside className="sheet">
+        <div className="tag">How it works</div>
+        <h3>01 · Share your list</h3>
+        <p>
+          Group products from the same origin. Include links or describe what
+          you need.
+        </p>
+        <h3>02 · Review your offer</h3>
+        <p>Check the total, currency and delivery terms before accepting.</p>
+        <h3>03 · Follow your order</h3>
+        <p>
+          Submit your payment reference, then track purchase, warehouse receipt
+          and shipping.
+        </p>
+        <Link href="/orders">My orders ↗</Link>
+      </aside>
+    </div>
+  );
+}
+export function Shop({
+  items,
+  customer,
+}: {
+  items: Item[];
+  customer: boolean;
+}) {
+  const [filter, setFilter] = useState("All"),
+    [query, search] = useState("");
+  const listing = useSearchParams().get("listing");
+  const { format } = useShipment();
+  if (listing) {
+    const row = items.find((i) => i.id === listing);
+    if (!row)
+      return (
+        <div className="sheet">
+          <h2>Listing unavailable</h2>
+          <Link href="/marketplace">Browse UK products →</Link>
+        </div>
+      );
+    return (
+      <Listing
+        key={row.id}
+        row={row}
+        others={items.filter((i) => i.id !== row.id)}
+        checkout={(fields, disabled, selection) =>
+          customer ? (
+            <Save
+              disabled={disabled}
+              action="buy"
+              row={row}
+              label="Request sourcing quote"
+            >
+              {fields}
+            </Save>
+          ) : (
+            <SignIn page={listingPath(row.id).slice(1) + selection} />
+          )
+        }
+      />
+    );
+  }
+  const list = items.filter(
+    ({ data: p }) =>
+      (filter === "All" || p.kind === filter) &&
+      (p.name + " " + p.description)
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <div className="shop-tools">
+        <div>
+          {["All", "Single", "Pallet"].map((k) => (
+            <button
+              key={k}
+              aria-pressed={filter === k}
+              onClick={() => setFilter(k)}
+            >
+              {k === "Single"
+                ? "Single items"
+                : k === "Pallet"
+                  ? "Bulk pallets"
+                  : "All products"}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          aria-label="Search UK products"
+          placeholder="Search products"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
+      <div className="shop-grid">
+        {list.map((row) => {
+          const p = row.data;
+          return (
+            <article key={row.id} className="sheet">
+              <ProductGallery product={p} />
+              <h2>
+                <Link href={listingPath(row.id)}>{p.name}</Link>
+              </h2>
+              {p.description && (
+                <p className="listing-description">{p.description}</p>
+              )}
+              <strong>
+                {format(p.price)} / {p.kind === "Pallet" ? "pallet" : "item"}
+              </strong>
+              <Link href={listingPath(row.id)}>
+                View details &amp; shipping →
+              </Link>
+              {!row.stock ? (
+                <p>Sold out</p>
+              ) : !customer ? (
+                <SignIn page={listingPath(row.id).slice(1)} />
+              ) : (
+                <Save action="buy" row={row} label="Request sourcing quote">
+                  <div className="shop-fields">
+                    <Amount
+                      name="quantity"
+                      label={p.kind === "Pallet" ? "Pallets" : "Quantity"}
+                      value={1}
+                    />
+                    <Mode />
+                  </div>
+                  <label>
+                    Delivery town in Kenya
+                    <input
+                      name="notes"
+                      required
+                      maxLength={120}
+                      placeholder="e.g. Nairobi"
+                    />
+                  </label>
+                </Save>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {!list.length && (
+        <div className="sheet">
+          <h2>No matching listings</h2>
+          <Link href="/sourcing">Ask us to source an item →</Link>
+        </div>
+      )}
+    </>
+  );
+}
+function ProductFields({
+  item,
+  onBusy,
+}: {
+  item?: Item;
+  onBusy: (value: boolean) => void;
+}) {
+  const p = item?.data;
+  const [kind, change] = useState(p?.kind ?? "Single");
+  const bulk = kind === "Pallet";
+  const [basis, choose] = useState(p?.purchaseBasis ?? (bulk ? "lot" : "item"));
+  return (
+    <>
+      <label>
+        Sale unit
+        <select
+          name="kind"
+          value={kind}
+          onChange={(e) => {
+            const v = e.target.value === "Pallet" ? "Pallet" : "Single";
+            change(v);
+            choose(v === "Pallet" ? "lot" : "item");
+          }}
+        >
+          <option value="Single">Single item</option>
+          <option value="Pallet">Bulk pallet</option>
+        </select>
+      </label>
+      {bulk ? (
+        <Amount
+          name="pack"
+          label="Items per lot"
+          min={2}
+          value={p?.kind === "Pallet" ? p.pack : undefined}
+        />
+      ) : (
+        <input type="hidden" name="pack" value="1" />
+      )}
+      <Amount
+        label={bulk ? "Lots available" : "Items available"}
+        name="stock"
+        min={0}
+        value={item?.stock}
+      />
+      {bulk ? (
+        <label>
+          Purchase basis
+          <select
+            name="purchaseBasis"
+            value={basis}
+            onChange={(e) => choose(e.target.value === "lot" ? "lot" : "item")}
+          >
+            <option value="lot">Per lot</option>
+            <option value="item">Per item</option>
+          </select>
+        </label>
+      ) : (
+        <input type="hidden" name="purchaseBasis" value="item" />
+      )}
+      <Amount
+        label={"Purchase price per " + basis + " (GBP)"}
+        price
+        name="purchasePrice"
+        value={p?.purchasePrice}
+      />
+      <Amount
+        label={"Selling price per " + (bulk ? "lot" : "item") + " (GBP)"}
+        price
+        name="price"
+        value={p?.price}
+      />
+      <small className="price-hint">
+        Only the selling price is shown to customers.
+      </small>
+      <fieldset className="packing">
+        <legend>Packed measurements per {bulk ? "lot" : "item"}</legend>
+        <div className="shop-fields">
+          {(["weight", "length", "width", "height"] as const).map((k) => (
+            <label key={k}>
+              {k[0].toUpperCase() + k.slice(1)} ({k === "weight" ? "kg" : "cm"})
+              <input
+                type="number"
+                step="0.001"
+                min="0.001"
+                max={k === "weight" ? 50000 : 3000}
+                required
+                name={k}
+                defaultValue={p?.[k]}
+              />
+            </label>
+          ))}
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            name="estimated"
+            defaultChecked={p?.estimated}
+          />{" "}
+          Estimated measurements
+        </label>
+      </fieldset>
+      <GalleryEditor product={p} onBusy={onBusy} />
+    </>
+  );
+}
+function Editor({
+  product,
+  method,
+  type,
+}: {
+  product?: Item;
+  method?: Payment;
+  type: "product" | "method";
+}) {
+  const [busy, setBusy] = useState(false);
+  const [revision, reset] = useState(0);
+  const p = product?.data,
+    m = method?.data,
+    row = product ?? method;
+  return (
+    <details className="sheet">
+      <summary>
+        {row
+          ? row.data.name + " · " + (row.active ? "Active" : "Inactive")
+          : type === "product"
+            ? "+ Add UK product"
+            : "+ Add payment method"}
+      </summary>
+      <Save
+        disabled={busy}
+        onSave={() => reset((v) => v + 1)}
+        row={row}
+        action={type}
+        label="Save changes"
+      >
+        <div className="shop-fields">
+          <label>
+            Display name
+            <input
+              name="name"
+              required
+              maxLength={120}
+              defaultValue={row?.data.name}
+            />
+          </label>
+          {type === "product" ? (
+            <>
+              <ProductFields key={revision} item={product} onBusy={setBusy} />
+              <label>
+                Short description
+                <textarea
+                  required
+                  name="description"
+                  maxLength={900}
+                  defaultValue={p?.description}
+                />
+              </label>
+              <label>
+                Full product description
+                <textarea
+                  rows={5}
+                  required
+                  name="longDescription"
+                  maxLength={5000}
+                  defaultValue={p?.longDescription}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <Select
+                label="Method type"
+                name="kind"
+                list={["Paybill", "Bank", "Other"]}
+                value={m?.kind}
+              />
+              <Currency value={m?.currency} />
+              <label>
+                Paybill number or bank and branch
+                <input
+                  required
+                  maxLength={120}
+                  name="provider"
+                  defaultValue={m?.provider}
+                />
+              </label>
+              <label>
+                Account or reference
+                <input
+                  required
+                  maxLength={120}
+                  name="account"
+                  defaultValue={m?.account}
+                />
+              </label>
+              <label>
+                Beneficiary and instructions
+                <textarea
+                  name="instructions"
+                  maxLength={900}
+                  defaultValue={m?.instructions}
+                />
+              </label>
+            </>
+          )}
+        </div>
+        <label className="publish">
+          <input type="checkbox" name="active" defaultChecked={row?.active} />{" "}
+          {type === "product"
+            ? "Publish listing"
+            : "Enable for matching currency"}
+        </label>
+      </Save>
+    </details>
+  );
+}
+export function Manage({
+  items,
+  methods,
+}: {
+  items: Item[];
+  methods: Payment[];
+}) {
+  return (
+    <div className="shop-admin">
+      <FxManager />
+      <section>
+        <h2>UK products</h2>
+        <p>Use one unit for a single item or the number of units per pallet.</p>
+        <Editor type="product" />
+        {items.map((p) => (
+          <Editor key={p.id + p.version} type="product" product={p} />
+        ))}
+      </section>
+      <section>
+        <h2>Payment methods</h2>
+        <p>Verify details before enabling. Payments are reconciled manually.</p>
+        <Editor type="method" />
+        {methods.map((m) => (
+          <Editor key={m.id + m.version} type="method" method={m} />
+        ))}
+      </section>
+    </div>
+  );
+}
+export function Orders({
+  orders,
+  methods,
+  admin,
+  staff,
+}: {
+  orders: Order[];
+  methods: Payment[];
+  admin: boolean;
+  staff: boolean;
+}) {
+  const [query, search] = useState("");
+  const list = orders.filter((o) =>
+    [o.id, o.customer, o.data.status, ...o.data.items.map((i) => i.name)]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return (
+    <section className="order-list">
+      <div className="shop-tools">
+        <Link href="/sourcing">Source a product ↗</Link>
+        <input
+          type="search"
+          placeholder="Search orders"
+          aria-label="Search orders"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
+      {!list.length && (
+        <div className="sheet order-empty">
+          <Icon name={query ? "search" : "Specialist"} />
+          <h2>{query ? "No matching orders" : "No orders yet"}</h2>
+          {query ? (
+            <button className="light" onClick={() => search("")}>
+              Clear search
+            </button>
+          ) : staff ? (
+            <p>New sourcing requests will appear here.</p>
+          ) : (
+            <Link href="/marketplace">
+              Browse the UK marketplace <Icon name="arrow" />
+            </Link>
+          )}
+        </div>
+      )}
+      {list.map((row) => {
+        const d = row.data,
+          s = d.status,
+          idx = steps.findIndex((v) => v === s),
+          available = methods.filter(
+            (m) => m.data.currency === d.offer?.currency,
+          );
+        return (
+          <details key={row.id} className="sheet">
+            <summary>
+              <small>
+                {row.id.slice(0, 8).toUpperCase()} ·{" "}
+                {d.product ? "Marketplace sourcing" : "Sourcing"}{" "}
+                {staff && " · " + row.customer}
+              </small>
+              {d.items[0].name}{" "}
+              {d.items.length > 1 && " + " + (d.items.length - 1)} · {s}
+            </summary>
+            <p>
+              {d.origin} → Kenya · {d.mode}
+            </p>
+            {d.items.map((item, i) => (
+              <div className="source-item" key={i}>
+                <strong>
+                  {item.quantity} × {item.name}
+                </strong>
+                <p>{item.details}</p>
+                {d.product ? (
+                  <Link href={listingPath(d.product.id)}>
+                    View UK listing ↗
+                  </Link>
+                ) : (
+                  item.url && (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View on {new URL(item.url).hostname} ↗
+                    </a>
+                  )
+                )}
+              </div>
+            ))}
+            {d.product?.estimate && (
+              <p>
+                Estimated shipping · {money(d.product.estimate.shipping, "GBP")}{" "}
+                · {d.product.estimate.warehouse}
+              </p>
+            )}
+            {d.product && (
+              <p>Goods subtotal · {money(d.product.subtotal, "GBP")}</p>
+            )}
+            {d.budget && <p>Budget · {money(d.budget, d.currency)}</p>}
+            <p>{d.notes}</p>
+            {d.offer && (
+              <>
+                <h3>
+                  Delivered total · {money(d.offer.total, d.offer.currency)}
+                </h3>
+                <p>{d.offer.terms}</p>
+              </>
+            )}
+            {staff && s === "Requested" && (
+              <Save action="quote" row={row} label="Send offer">
+                <div className="shop-fields">
+                  <Amount name="total" label="Delivered price" price />
+                  <Currency value={d.currency} />
+                </div>
+                <label>
+                  Availability, costs and transit time
+                  <textarea name="terms" required maxLength={900} />
+                </label>
+              </Save>
+            )}
+            {!staff && s === "Quoted" && (
+              <Save action="accept" row={row} label="Accept offer" />
+            )}
+            {!staff &&
+              s === "Awaiting payment" &&
+              (available.length ? (
+                <Save
+                  action="payment"
+                  row={row}
+                  label="Submit payment reference"
+                >
+                  {available.map(({ data: m, id }) => (
+                    <label className="source-item" key={id}>
+                      <input type="radio" name="method" required value={id} />{" "}
+                      {m.name} · {m.currency}
+                      <small>
+                        {m.kind} · {m.provider} · Account {m.account}
+                      </small>
+                      <small>{m.instructions}</small>
+                    </label>
+                  ))}
+                  <label>
+                    Transaction reference
+                    <input required maxLength={120} name="reference" />
+                  </label>
+                </Save>
+              ) : (
+                <p>
+                  No active method for this currency. Contact the team before
+                  paying.
+                </p>
+              ))}
+            {d.receipt && (
+              <p>
+                {d.receipt.name} · Reference {d.receipt.reference}
+              </p>
+            )}
+            {staff &&
+              idx >= 3 &&
+              idx < steps.length - 1 &&
+              (idx !== 3 || admin) && (
+                <Save
+                  action="next"
+                  row={row}
+                  label={
+                    idx === 3
+                      ? "Confirm cleared payment"
+                      : "Mark as " + steps[idx + 1]
+                  }
+                >
+                  <label>
+                    {idx === 6 ? "Tracking reference" : "Update for customer"}
+                    <input name="note" maxLength={500} required={idx === 6} />
+                  </label>
+                </Save>
+              )}
+            {admin && s === "Payment review" && (
+              <Save action="reject" row={row} label="Return for correction">
+                <label>
+                  Reason
+                  <input required name="note" maxLength={500} />
+                </label>
+              </Save>
+            )}
+            {["Requested", "Quoted", "Awaiting payment"].includes(s) && (
+              <Save action="cancel" row={row} label="Cancel request" />
+            )}
+            <h3>Order history</h3>
+            {d.history.map((h, i) => (
+              <p key={i}>
+                {h.at.slice(0, 16).replace("T", " ")} UTC · {h.status} {h.note}
+              </p>
+            ))}
+          </details>
+        );
+      })}
+    </section>
+  );
+}

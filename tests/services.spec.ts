@@ -36,27 +36,18 @@ for (const service of services)
     const option = page.locator(".choices button").first();
     await option.click();
     const name = await option.locator("strong").innerText();
-    await expect(form.locator("select")).toHaveValue(name);
-    if (service.mode) {
-      await form.locator("[name=origin]").fill("Dubai");
-      await form.locator("[name=destination]").fill("Nairobi");
-    } else {
-      await expect(form.locator("[name=mode]")).toHaveCount(0);
-      for (const input of await form.locator("input").all())
-        await input.fill("Sample");
-    }
+    await expect(form.locator("[name=preference]")).toHaveValue(name);
+    await form.locator("[name=origin]").selectOption("China");
     await form.locator(".primary").click();
     const dialog = page.getByRole("dialog");
     await dialog
       .getByText(service.mode ? "Edit route" : "Edit service details")
       .click();
-    await expect(form.locator("select")).toHaveValue(name);
+    await expect(form.locator("[name=preference]")).toHaveValue(name);
     await form.locator(".primary").click();
     await dialog.getByLabel("Cargo description").fill("Spare parts");
     for (const input of await dialog.locator("[type=number]").all())
       await input.fill("15");
-    if (service.mode === "Specialist")
-      await dialog.locator("[name=handling]").fill("Handling details");
     await dialog.getByLabel("Company").fill("Test company");
     await dialog.getByLabel("Full name").fill("Test Person");
     await dialog.getByLabel("Work email").fill("test@example.com");
@@ -82,7 +73,9 @@ for (const service of services)
   });
 test("service links and mobile menu", async ({ page }, info) => {
   await page.goto("/");
-  await expect(page.locator("#service-list a")).toHaveCount(6);
+  await expect(page.locator('#service-list a[href^="/services/"]')).toHaveCount(
+    2,
+  );
   await page.locator("#service-list a").first().click();
   await expect(page).toHaveURL("/services/air-freight");
   if (info.project.name === "desktop")

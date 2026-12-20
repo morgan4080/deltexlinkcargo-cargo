@@ -64,7 +64,7 @@ ensure_operations() {
   # The Strapi user tables exist only after the first CMS start. The SQL file
   # is installed by provisioning, never read from a deploy account's archive.
   local installed
-  installed=$(runuser -u postgres -- psql -X -At -d "$database" -c "SELECT to_regclass('freight.profiles') IS NOT NULL AND to_regclass('freight.staff_access') IS NOT NULL AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema='freight' AND table_name='mail' AND column_name='suppressed')") || return 1
+  installed=$(runuser -u postgres -- psql -X -At -d "$database" -c "SELECT to_regclass('freight.fx') IS NOT NULL AND to_regclass('freight.product_photos') IS NOT NULL AND to_regclass('freight.orders') IS NOT NULL AND to_regclass('freight.profiles') IS NOT NULL AND to_regclass('freight.staff_access') IS NOT NULL AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema='freight' AND table_name='mail' AND column_name='suppressed')") || return 1
   if [[ $installed != t ]]; then
     echo "Applying Deltex account, permissions, audit and notification migration."
     runuser -u postgres -- psql -X -q -d "$database" --single-transaction -v ON_ERROR_STOP=1 -v cms_user=deltexlinkcargo_cms -f - < "$config/operations.sql" || return 1

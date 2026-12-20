@@ -1,5 +1,20 @@
 # Deltex Link Cargo
 
+## Current site palette and interaction guidance
+
+Use the following combinations for the UK and China to Kenya site. They supersede the colour and market examples in the original prototype brief below. The shared tokens live in `src/app/globals.css`.
+
+| Context | data-tone | Dark background | Highlight on dark | Text on light | Light surface |
+| --- | --- | --- | --- | --- | --- |
+| Sea freight, customer portal and orders | sea | #171947 | #C0C4FF | #494398 | #EEEDFF |
+| Air freight and staff operations | air | #033842 | #8EF4DF | #00665F | #E1F6EF |
+| Sourcing and profile settings | source | #481D34 | #FFCE92 | #943653 | #FFEDEA |
+| UK marketplace | market | #392132 | #FFCF88 | #884416 | #FFF1DB |
+
+Use DM Sans for interface text, prices and headings. Reserve Newsreader italic for the key phrase in an editorial heading. Keep the logo gold and scarlet. Use scarlet #F33525 for illustration and motion, #D92C1E behind white action text and #BD2418 for links on light surfaces. Pair every colour cue with a name, icon or selected state.
+
+Keep shipment inputs stationary during slide transitions. Respect reduced motion and expose pause, previous and next controls. Keep route prices together with their units and show the active currency. On narrow screens, put the sourcing form ahead of the instructions.
+
 ## One continuous line
 
 **Website design direction · deltexlinkcargo.com · Prototype brief**

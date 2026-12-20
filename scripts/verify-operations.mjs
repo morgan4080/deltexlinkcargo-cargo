@@ -59,7 +59,7 @@ const a = user("alice"),
     const warehouse = {
       action: "warehouse",
       name: "Test hub",
-      market: "Kenya",
+      market: "China",
       address: "Airport road",
     };
     await assert.rejects(act(o, warehouse));
@@ -95,8 +95,234 @@ const a = user("alice"),
       role: "operations",
       reason: "test",
     });
+    const { saveCommerce } = require("../src/lib/commerce-store.ts");
+    const {
+      calculate,
+      tariff,
+      requestSchema,
+    } = require("../src/lib/freight.ts");
+    const submit = (actor, action, fields = {}) => {
+      const f = new FormData();
+      f.set("action", action);
+      for (const [key, value] of Object.entries(fields)) f.set(key, value);
+      return saveCommerce(actor, f);
+    };
+    const fxFields = { currency: "GBP", effective: "2026-01-01", rate: 169.64 };
+    await assert.rejects(submit(c, "fx-create", fxFields));
+    await assert.rejects(submit(o, "fx-create", fxFields));
+    await submit(a, "fx-create", fxFields);
+    const revision = async () =>
+      (await db().query("SELECT version FROM freight.fx WHERE currency='GBP'"))
+        .rows[0].version;
+    const original = await revision();
+    await submit(a, "fx-update", {
+      ...fxFields,
+      rate: 170,
+      revision: original,
+    });
+    await assert.rejects(
+      submit(a, "fx-delete", { currency: "GBP", revision: original }),
+    );
+    await submit(a, "fx-delete", {
+      currency: "GBP",
+      revision: await revision(),
+    });
+    const { converted, estimates } = require("../src/lib/pricing.ts");
+    const { money } = require("../src/lib/freight.ts");
+    assert.equal(converted(100, "GBP", "KES", [fxFields]), money(16964, "KES"));
+    const goods = {
+      name: "Tool set",
+      kind: "Pallet",
+      stock: 2,
+      pack: 20,
+      price: 50,
+      purchasePrice: 32,
+      purchaseBasis: "lot",
+      image: "",
+      description: "Sample",
+      longDescription: "Product details",
+      weight: 10,
+      length: 100,
+      width: 40,
+      height: 50,
+      active: "on",
+    };
+    const method = {
+      name: "Test",
+      provider: "test",
+      kind: "Bank",
+      account: "sample",
+      instructions: "Test only",
+      currency: "KES",
+      active: "on",
+    };
+    const estimatesUK = estimates(
+      goods,
+      2,
+      ["Air", "Sea"].map((mode) => ({
+        mode,
+        market: "United Kingdom",
+        warehouse: "Hayes",
+        basis: "kg",
+        unit: mode === "Sea" ? 3 : 8,
+        currency: "GBP",
+        base: 0,
+      })),
+    );
+    assert.deepEqual(
+      estimatesUK.map((l) => l.total),
+      [160, 260],
+    );
+    await assert.rejects(submit(c, "product", goods));
+    await assert.rejects(submit(o, "method", method));
+    await submit(a, "method", method);
+    await submit(a, "product", goods);
+    const first = async (table) =>
+      (await db().query("SELECT * FROM freight." + table + " LIMIT 1")).rows[0];
+    const item = await first("products");
+    const purchase = { id: item.id, version: 1, quantity: 2, mode: "Sea" };
+    await assert.rejects(submit(c, "buy", { ...purchase, mode: "Road" }));
+    await submit(c, "buy", purchase);
+    const { id, data: marketOrder } = await first("orders");
+    assert.equal(
+      new URL(marketOrder.items[0].url).searchParams.get("listing"),
+      item.id,
+    );
+    assert.equal(marketOrder.product.subtotal, 100);
+    assert(!JSON.stringify(marketOrder).includes("purchasePrice"));
+    const action = (person, op, version, values) =>
+      submit(person, op, { id, version, ...values });
+    const offer = {
+      total: 25000,
+      currency: "KES",
+      terms: "Total including freight",
+    };
+    await assert.rejects(action(c, "quote", 1, offer));
+    await action(o, "quote", 1, offer);
+    await assert.rejects(action(d, "accept", 2));
+    await action(c, "accept", 2);
+    await assert.rejects(action(c, "accept", 2));
+    assert.equal((await first("products")).stock, 0);
+    const payment = await first("payment_methods");
+    const receipt = { method: payment.id, reference: "sample" };
+    await submit(a, "method", {
+      ...method,
+      id: payment.id,
+      version: 1,
+      currency: "GBP",
+    });
+    await assert.rejects(action(c, "payment", 3, receipt));
+    await submit(a, "method", {
+      ...method,
+      id: payment.id,
+      version: 2,
+      active: "",
+    });
+    await assert.rejects(action(c, "payment", 3, receipt));
+    await submit(a, "method", { ...method, id: payment.id, version: 3 });
+    await action(c, "payment", 3, receipt);
+    await assert.rejects(action(o, "next", 4));
+    await action(a, "reject", 4, { note: "Check reference" });
+    await action(c, "payment", 5, receipt);
+    await action(a, "next", 6);
+    for (let v = 7; v <= 10; v++)
+      await action(o, "next", v, { note: "Test tracking" });
+    assert.equal((await first("orders")).data.status, "Delivered");
+    const single = {
+      ...goods,
+      name: "Lamp",
+      kind: "Single",
+      pack: 1,
+      purchaseBasis: "item",
+      price: 15,
+      purchasePrice: 7,
+    };
+    await assert.rejects(
+      submit(a, "product", { ...single, purchaseBasis: "lot" }),
+    );
+    await submit(a, "product", single);
+    const singleId = (
+      await db().query(
+        "SELECT id FROM freight.products WHERE data->>'kind'='Single'",
+      )
+    ).rows[0].id;
+    await submit(c, "buy", {
+      ...purchase,
+      mode: "Air",
+      id: singleId,
+      price: 1,
+      url: "https://example.org/ignore",
+    });
+    const singleOrder = (
+      await db().query(
+        "SELECT data FROM freight.orders WHERE data#>>'{product,id}'=$1",
+        [singleId],
+      )
+    ).rows[0].data;
+    assert.equal(singleOrder.product.subtotal, 30);
+    assert.equal(
+      new URL(singleOrder.items[0].url).searchParams.get("listing"),
+      singleId,
+    );
+    const source = {
+      origin: "China",
+      mode: "Air",
+      currency: "USD",
+      name: "Tools",
+      quantity: 2,
+      budget: 25,
+      details: "Blue",
+      notes: "Nairobi",
+      url: "https://example.org/tools",
+    };
+    await assert.rejects(submit(c, "source", { ...source, origin: "Dubai" }));
+    await assert.rejects(
+      submit(c, "source", { ...source, url: "javascript:test" }),
+    );
+    await submit(c, "source", source);
+    const cargo = {
+      mode: "Sea",
+      origin: "United Kingdom",
+      destination: "Kenya",
+      product: "Tools",
+      weight: 10,
+      mass: "kg",
+      packages: [{ pieces: 2, size: [100, 100, 100], unit: "cm" }],
+    };
+    assert.equal(
+      calculate(cargo, { ...tariff(cargo.origin, "Sea"), unit: 3, base: 0 })
+        .total,
+      30,
+    );
+    assert.equal(
+      calculate(cargo, { ...tariff("China", "Sea"), unit: 66000, base: 0 })
+        .total,
+      132000,
+    );
+    const request = {
+      cargo,
+      email: "test@example.org",
+      requestId: randomUUID(),
+      body: "test",
+    };
+    requestSchema.parse(request);
+    for (const changes of [
+      { origin: "Dubai" },
+      { destination: "China" },
+      { mode: "Specialist" },
+      { mode: "Road" },
+    ])
+      assert(
+        !requestSchema.safeParse({
+          ...request,
+          cargo: { ...cargo, ...changes },
+        }).success,
+      );
+    console.log(
+      "Verified sourcing, payment permissions, currency checks, order lifecycle, stock, route validation and billing units",
+    );
     await act(o, warehouse);
-    await act(o, { ...warehouse, name: "Test two" });
+    await act(o, { ...warehouse, market: "Kenya", name: "Test two" });
     const [u, v] = (await loadDesk(o)).warehouses;
     await act(o, {
       action: "rate",
@@ -137,8 +363,8 @@ const a = user("alice"),
           email: "wrong@example.invalid",
           status: "Requested",
           cargo: {
-            origin: "a<script>",
-            destination: "b",
+            origin: "China",
+            destination: "Kenya",
             mode: "Air",
             weight: 150,
             mass: "kg",

@@ -1,0 +1,64 @@
+{
+  "warehouses": [
+    [
+      "United Kingdom",
+      "Hayes",
+      "Development only · confirm receiving address",
+      [
+        "Air",
+        "Sea"
+      ]
+    ],
+    [
+      "China",
+      "Guangzhou Sea",
+      "Development only · confirm receiving address",
+      [
+        "Sea"
+      ]
+    ],
+    [
+      "China",
+      "Yiwu LCL",
+      "Development only · confirm receiving address",
+      [
+        "Sea"
+      ]
+    ],
+    [
+      "China",
+      "Guangzhou Air · Foshan",
+      "Development only · confirm receiving address",
+      [
+        "Air"
+      ]
+    ],
+    [
+      "Kenya",
+      "Kenya delivery",
+      "Development only · confirm receiving address",
+      [
+        "Air",
+        "Sea"
+      ]
+    ]
+  ],
+  "methods": [
+    {
+      "name": "M-PESA example",
+      "kind": "Paybill",
+      "currency": "KES",
+      "provider": "Example",
+      "account": "Example only",
+      "instructions": "Do not pay"
+    },
+    {
+      "name": "Bank example",
+      "kind": "Bank",
+      "currency": "KES",
+      "provider": "Example",
+      "account": "Example only",
+      "instructions": "Do not pay"
+    }
+  ]
+}

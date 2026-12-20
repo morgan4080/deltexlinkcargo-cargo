@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { NavigationLink as Link } from "./navigation-link";
 import {
   createContext,
   useContext,
@@ -32,7 +32,13 @@ type Panel =
   | { kind: "review"; submission: Submission; request?: ServiceRequest }
   | { kind: "success"; receipt?: Receipt }
   | { kind: "help" | "all" | "menu" };
+import { converted, type Prices } from "@/lib/pricing";
 type Store = {
+  market: Prices;
+  currency: string;
+  setCurrency: (s: string) => void;
+  format: (value: number, from?: string) => string;
+  prices: Record<string, string[]>;
   route: Route;
   setRoute: (route: Route) => void;
   region: number;
@@ -57,27 +63,39 @@ export function QuoteLink({
 }) {
   const { begin } = useShipment();
   return (
-    <a
+    <Link
       className={className}
-      href="#route"
+      href="/#route"
       onClick={(e) => {
-        e.preventDefault();
-        begin();
+        if (document.querySelector("form.quote")) {
+          e.preventDefault();
+          begin();
+        }
       }}
     >
       {children}
-    </a>
+    </Link>
   );
 }
 export function Countries({ index }: { index: number }) {
-  const { open } = useShipment();
+  const { open, prices } = useShipment();
   return regions[index][1].map((country) => (
     <button
       key={country}
       className="option"
       onClick={() => open({ kind: "country", country, global: index === 3 })}
     >
-      {country}
+      <span>
+        <strong>
+          <span>{country}</span> → Kenya
+        </strong>
+        {prices[country]?.map((p) => (
+          <small key={p} data-tone={p.startsWith("Air") ? "air" : "sea"}>
+            <Icon name={p.startsWith("Air") ? "Air" : "Sea"} />
+            {p}
+          </small>
+        ))}
+      </span>
       <Icon name="diagonal" />
     </button>
   ));
@@ -90,6 +108,48 @@ export function ShipmentProvider({
   children: ReactNode;
   config: ContactInfo;
 }) {
+  const [market, setMarket] = useState<Prices>({ lanes: [], fx: [] });
+  const [preferred, choose] = useState("GBP");
+  const options = ["KES", "GBP", ...market.fx.map((f) => f.currency)];
+  const currency =
+    market.fx.some((f) => f.currency === "GBP") && options.includes(preferred)
+      ? preferred
+      : "GBP";
+  function setCurrency(value: string) {
+    choose(value);
+    try {
+      localStorage.setItem("deltex-currency", value);
+    } catch {}
+  }
+  useEffect(() => {
+    const ctrl = new AbortController();
+    function refresh() {
+      fetch("/api/rates", { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.fx && data?.lanes) setMarket(data);
+          choose(localStorage.getItem("deltex-currency") || "GBP");
+        })
+        .catch(() => {});
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("deltex-rates", refresh);
+    return () => {
+      ctrl.abort();
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("deltex-rates", refresh);
+    };
+  }, []);
+  const format = (value: number, from = "GBP") =>
+    converted(value, from, currency, market.fx);
+  const prices: Record<string, string[]> = {};
+  for (const lane of market.lanes) {
+    const label =
+      lane.mode + " · " + format(lane.unit, lane.currency) + " / " + lane.basis;
+    const group = (prices[lane.market] ??= []);
+    if (!group.includes(label)) group.push(label);
+  }
   const [route, setRoute] = useState(emptyRoute);
   const [region, selectRegion] = useState(0);
   const [expanded, setExpanded] = useState(true);
@@ -121,7 +181,7 @@ export function ShipmentProvider({
       form?.scrollIntoView({ block: "start" });
       if (!form) return;
       const target =
-        form.querySelector<HTMLInputElement>("input:invalid") ??
+        form.querySelector<HTMLInputElement>("input:invalid,select:invalid") ??
         form.querySelector<HTMLElement>(".primary");
       target?.focus({ preventScroll: true });
     });
@@ -141,6 +201,17 @@ export function ShipmentProvider({
                 onClick={() => open(null)}
               >
                 {service.name}
+                <Icon name="diagonal" />
+              </Link>
+            ))}
+            {["Sourcing", "Marketplace"].map((label) => (
+              <Link
+                key={label}
+                className="option"
+                onClick={() => open(null)}
+                href={"/" + label.toLowerCase()}
+              >
+                {label}
                 <Icon name="diagonal" />
               </Link>
             ))}
@@ -190,7 +261,7 @@ export function ShipmentProvider({
         ];
       case "all":
         return [
-          "All destinations",
+          "All routes",
           regions.map(([name], i) => (
             <div key={name}>
               <h3>{name}</h3>
@@ -200,8 +271,7 @@ export function ShipmentProvider({
         ];
       case "country":
         return [
-          "Freight to " +
-            (p.country === "The Americas" ? "the Americas" : p.country),
+          p.country + " to Kenya",
           <>
             <p key="receipt">
               Tell us the collection point and delivery city. We’ll compare
@@ -210,9 +280,9 @@ export function ShipmentProvider({
             </p>
             <button
               className="primary"
-              onClick={() => begin(p.global ? {} : { destination: p.country })}
+              onClick={() => begin({ origin: p.country, destination: "Kenya" })}
             >
-              {p.global ? "Enter your route" : "Use this destination"}
+              Use this route
               <Icon name="arrow" />
             </button>
           </>,
@@ -315,6 +385,11 @@ export function ShipmentProvider({
   return (
     <Context
       value={{
+        prices,
+        market,
+        currency,
+        setCurrency,
+        format,
         route,
         setRoute,
         region,

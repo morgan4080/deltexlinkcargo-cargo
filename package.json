@@ -6,7 +6,8 @@
     "cms:dev": "npm --prefix cms run develop",
     "cms:build": "npm --prefix cms run build",
     "cms:start": "npm --prefix cms start",
-    "seed:freight": "tsx --env-file=.env.local --env-file=.env.portal-development scripts/seed-freight.ts",
+    "seed:freight": "npm run setup:commerce",
+    "setup:commerce": "node --env-file=.env.local scripts/setup-commerce.mjs",
     "setup:operations": "node scripts/setup-operations.mjs",
     "verify:operations": "node --conditions=react-server --import tsx --env-file=.env.local scripts/verify-operations.mjs",
     "dev": "next dev",
@@ -22,6 +23,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "sharp": "0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -17,7 +17,7 @@ export function publicConfig(): ContactInfo {
     quote: enabled && !!recipients.quote,
     contact: enabled && !!recipients.contact,
     phone: env.PUBLIC_PHONE,
-    email: env.PUBLIC_EMAIL,
+    email: env.PUBLIC_EMAIL || "info@deltexlinkcargo.com",
     aog: env.PUBLIC_AOG,
     address: env.PUBLIC_ADDRESS,
   };

@@ -1,6 +1,7 @@
 "use client";
+import { FadingBar } from "@/components/fading-bar";
 import { BackgroundRipple } from "@/components/background-ripple";
-import Link from "next/link";
+import { NavigationLink as Link } from "./navigation-link";
 import { useEffect, useRef, useState } from "react";
 import { services, regions } from "@/lib/content";
 import { Icon, Brand } from "./icon";
@@ -26,6 +27,7 @@ export function RegionLinks() {
   ));
 }
 export function Header() {
+  const { market, currency, setCurrency } = useShipment();
   const { open } = useShipment();
   const [menu, setMenu] = useState("");
   const [scrolled, setScrolled] = useState(false);
@@ -49,7 +51,7 @@ export function Header() {
     };
   }, []);
   return (
-    <header className={scrolled ? "scrolled" : ""}>
+    <FadingBar className={scrolled ? "scrolled" : ""}>
       <div className="wrap">
         <Brand />
         <nav
@@ -67,7 +69,7 @@ export function Header() {
             }
           }}
         >
-          {["Services", "Destinations"].map((title) => (
+          {["Services", "Routes"].map((title) => (
             <div key={title} className="drop">
               <button
                 aria-expanded={menu === title}
@@ -83,19 +85,39 @@ export function Header() {
                 onClick={() => setMenu("")}
               >
                 {title === "Services" ? <ServiceLinks /> : <RegionLinks />}
-                <Link href={"/#" + title.toLowerCase()}>
+                <Link
+                  href={
+                    "/#" + (title === "Routes" ? "destinations" : "services")
+                  }
+                >
                   All {title.toLowerCase()} ↓
                 </Link>
               </div>
             </div>
           ))}
-          <Link href="/#about" onClick={() => setMenu("")}>
-            About
-          </Link>
+          <Link href="/sourcing">Sourcing</Link>
+          <Link href="/marketplace">Marketplace</Link>
           <button onClick={() => open({ kind: "contact" })}>Contact</button>
           <Link href="/portal">Portal</Link>
         </nav>
         <div className="actions">
+          <select
+            className="currency-switch"
+            aria-label="Display currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+          >
+            {Array.from(
+              new Set([
+                "GBP",
+                ...(market.fx.some((f) => f.currency === "GBP")
+                  ? ["KES", ...market.fx.map((f) => f.currency)]
+                  : []),
+              ]),
+            ).map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
           <QuoteLink className="outline">
             <span>Request a </span>quote <Icon name="arrow" />
           </QuoteLink>
@@ -108,20 +130,19 @@ export function Header() {
           </button>
         </div>
       </div>
-    </header>
+    </FadingBar>
   );
 }
 export function Services() {
   return (
     <div id="service-list">
       {services.map((service) => (
-        <Link key={service.slug} href={"/services/" + service.slug}>
-          <Icon
-            name={
-              service.mode ??
-              (service.name === "Customs clearance" ? "customs" : "storage")
-            }
-          />
+        <Link
+          data-tone={service.mode.toLowerCase()}
+          key={service.slug}
+          href={"/services/" + service.slug}
+        >
+          <Icon name={service.mode} />
           <span>
             <strong>{service.name}</strong>
             <small>{service.description}</small>
@@ -129,6 +150,24 @@ export function Services() {
           <Icon name="diagonal" />
         </Link>
       ))}
+      <Link data-tone="source" href="/sourcing">
+        <Icon name="search" />
+        <span>
+          <strong>Product sourcing</strong>
+          <small>
+            Share a shopping list or product links from the UK or China.
+          </small>
+        </span>
+        <Icon name="diagonal" />
+      </Link>
+      <Link data-tone="market" href="/marketplace">
+        <Icon name="Specialist" />
+        <span>
+          <strong>UK marketplace</strong>
+          <small>Browse individual products and bulk pallets for Kenya.</small>
+        </span>
+        <Icon name="diagonal" />
+      </Link>
     </div>
   );
 }
@@ -148,14 +187,14 @@ export function Directory() {
         <div className="tag">Trade lanes</div>
         <div className="row">
           <h2>
-            Where is it <em>going?</em>
+            Two routes to <em>Kenya.</em>
           </h2>
           <button
             className="link"
             id="all"
             onClick={() => open({ kind: "all" })}
           >
-            All destinations <Icon name="diagonal" />
+            All routes <Icon name="diagonal" />
           </button>
         </div>
         <div className="directory">

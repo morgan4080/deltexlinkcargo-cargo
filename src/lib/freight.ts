@@ -1,6 +1,6 @@
 import { roles, type Member, type Role } from "./permissions";
 import { z } from "zod";
-import { regions } from "./content";
+import { markets, origins } from "./content";
 
 export const units = {
   Air: "kg",
@@ -8,7 +8,7 @@ export const units = {
   Road: "km",
   Specialist: "kg",
 } as const;
-export const modes = ["Air", "Sea", "Road", "Specialist"] as const;
+export const modes = ["Air", "Sea"] as const;
 const short = z.string().trim().min(1).max(300);
 const positive = z.number().positive().max(1e7);
 const amount = z.coerce.number().positive().max(1e8).multipleOf(0.01);
@@ -17,7 +17,7 @@ const cargo = z
     product: short,
     origin: short,
     destination: short,
-    mode: z.enum([...modes, "Warehousing", "Customs"]),
+    mode: z.enum([...modes, "Road", "Specialist", "Warehousing", "Customs"]),
     weight: positive.optional(),
     mass: z.enum(["kg", "lb"]).optional(),
     packages: z
@@ -40,7 +40,12 @@ const cargo = z
         c.origin.toLowerCase() !== c.destination.toLowerCase()),
   );
 export const requestSchema = z.object({
-  cargo,
+  cargo: cargo.refine(
+    (c) =>
+      (c.mode === "Air" || c.mode === "Sea") &&
+      origins.some((o) => o === c.origin) &&
+      c.destination === "Kenya",
+  ),
   email: z.email().max(254),
   body: z.string().trim().min(1).max(14000),
   requestId: z.uuid(),
@@ -60,14 +65,13 @@ export function totals(c: Cargo) {
 }
 export const warehouseSchema = z.object({
   name: short,
-  market: short.refine((m) =>
-    regions.some(([, markets]) => markets.some((v) => v === m)),
-  ),
+  market: z.enum(markets),
   address: short,
 });
 export type Warehouse = z.infer<typeof warehouseSchema> & {
   id: string;
   active: boolean;
+  allowed_modes?: string[];
 };
 export const rateSchema = z
   .object({
@@ -75,26 +79,66 @@ export const rateSchema = z
     destination: z.uuid(),
     mode: z.enum(modes),
     unit: amount,
+    minDays: z.coerce.number().int().min(1).max(365).optional(),
+    maxDays: z.coerce.number().int().min(1).max(365).optional(),
     base: z.coerce.number().nonnegative().max(1e8).multipleOf(0.01).default(0),
-    km: z.coerce.number().positive().max(50000).optional(),
   })
-  .refine((r) => r.origin !== r.destination && (r.mode !== "Road" || r.km));
+  .refine(
+    (r) =>
+      r.origin !== r.destination &&
+      ((!r.minDays && !r.maxDays) ||
+        !!(r.minDays && r.maxDays && r.minDays <= r.maxDays)),
+  );
 export type Rate = z.infer<typeof rateSchema> & {
   id: string;
   revision: string;
+  currency: string;
+  basis: "kg" | "CBM";
 };
 export const place = (w: Warehouse) => w.name + " · " + w.market;
-export const usd = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
-    n,
+export function tariff(origin: string, mode: Rate["mode"]) {
+  return origin === "United Kingdom"
+    ? { currency: "GBP", basis: "kg" as const }
+    : mode === "Air"
+      ? { currency: "USD", basis: "kg" as const }
+      : { currency: "KES", basis: "CBM" as const };
+}
+export function matches(
+  r: Pick<Rate, "origin" | "destination" | "mode">,
+  items: Warehouse[],
+  market?: string,
+) {
+  const from = items.find((w) => w.id === r.origin),
+    to = items.find((w) => w.id === r.destination);
+  return !!(
+    from &&
+    to &&
+    origins.some((o) => o === from.market) &&
+    (!market || market === from.market) &&
+    to.market === "Kenya" &&
+    [from, to].every(
+      (w) => !w.allowed_modes || w.allowed_modes.includes(r.mode),
+    ) &&
+    modes.includes(r.mode)
   );
-export function calculate(c: Cargo, r: Rate) {
+}
+export const money = (n: number, currency = "USD") =>
+  new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+    currencyDisplay: "code",
+  }).format(n);
+export function calculate(
+  c: Cargo,
+  r: Pick<Rate, "basis" | "currency" | "unit" | "base">,
+) {
   const { kg, volume } = totals(c);
-  const raw = r.mode === "Road" ? r.km! : r.mode === "Sea" ? volume : kg;
+  const raw = r.basis === "CBM" ? volume : kg;
   const quantity = Math.max(0.001, Math.ceil(raw * 1000 - 1e-9) / 1000);
   return {
     quantity,
-    unit: units[r.mode],
+    unit: r.basis,
+    currency: r.currency,
     price: r.unit,
     base: r.base,
     total:
@@ -161,7 +205,11 @@ export const actionSchema = z.discriminatedUnion("action", [
     role: z.enum(roles),
     reason: short,
   }),
-  z.object({ action: z.literal("warehouse"), ...warehouseSchema.shape }),
+  z.object({
+    action: z.literal("warehouse"),
+    accepts: z.enum(["Both", "Air", "Sea"]).default("Both"),
+    ...warehouseSchema.shape,
+  }),
   z.object({
     action: z.literal("availability"),
     id: z.uuid(),
@@ -196,6 +244,7 @@ export type Desk = {
     sent: number;
     enabled: boolean;
   } | null;
+  payments?: import("./commerce").Method[];
   quotes: Quote[];
   warehouses: Warehouse[];
   rates: Rate[];

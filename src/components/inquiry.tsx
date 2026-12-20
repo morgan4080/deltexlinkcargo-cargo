@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from "react";
 import { Icon } from "./icon";
 import type { Cargo } from "@/lib/freight";
-import { Direct } from "./direct";
+import { Direct, Offices } from "./direct";
 import type { Route, ContactInfo, ServiceRequest } from "@/lib/content";
 
 export type Draft = Record<string, string>;
@@ -83,10 +83,7 @@ export function Inquiry({
   });
   const standalone = request?.inputs;
   const summary = [
-    request?.service.name ??
-      (route.mode === "Specialist"
-        ? "Specialist logistics"
-        : route.mode + " freight"),
+    request?.service.name ?? route.mode + " freight",
     request?.option,
     ...(standalone ?? [route.origin + " → " + route.destination]),
   ]
@@ -145,15 +142,9 @@ export function Inquiry({
                 requestId: crypto.randomUUID(),
                 cargo: {
                   product: data.goods,
-                  mode: standalone
-                    ? request.service.slug === "customs-clearance"
-                      ? "Customs"
-                      : "Warehousing"
-                    : route.mode || "Specialist",
-                  origin:
-                    standalone?.[0]?.split(": ").slice(1).join(": ") ??
-                    route.origin,
-                  destination: standalone ? "Service only" : route.destination,
+                  mode: route.mode || "Air",
+                  origin: route.origin,
+                  destination: route.destination,
                   ...(!standalone
                     ? {
                         weight: Number(data.weight),
@@ -281,12 +272,6 @@ export function Inquiry({
                   </div>
                 </>
               )}
-              {!standalone && route.mode === "Specialist" && (
-                <Field
-                  label="Handling needs, temperature or urgency"
-                  {...field("handling")}
-                />
-              )}
               <Field
                 label={
                   standalone
@@ -306,14 +291,19 @@ export function Inquiry({
           ) : (
             <>
               <Direct config={config} />
+              <details>
+                <summary>Office locations and phone numbers</summary>
+                <Offices />
+              </details>
               <Choice
                 name="topic"
                 label="Topic"
                 options={[
                   "General inquiry",
-                  "Warehousing and distribution",
-                  "Customs clearance",
-                  "Specialist logistics",
+                  "Air freight",
+                  "Sea freight",
+                  "Product sourcing",
+                  "UK marketplace",
                 ]}
                 draft={draft}
               />
@@ -350,7 +340,7 @@ export function Inquiry({
           </button>
         </div>
         {quote && (
-          <aside>
+          <aside data-tone={route.mode === "Air" ? "air" : "sea"}>
             <small>Step 2 of 2</small>
             <h3>{summary}</h3>
             <button type="button" className="link" onClick={editRoute}>

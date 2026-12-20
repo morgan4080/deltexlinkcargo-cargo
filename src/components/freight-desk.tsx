@@ -1,7 +1,8 @@
 "use client";
+import { FadingBar } from "@/components/fading-bar";
 import { useState, useTransition, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { regions } from "@/lib/content";
+import { markets } from "@/lib/content";
 import {
   type Desk,
   type Quote,
@@ -13,7 +14,9 @@ import {
   totals,
   calculate,
   milestones,
-  usd,
+  money,
+  matches,
+  tariff,
 } from "@/lib/freight";
 import { can, roles, descriptions } from "@/lib/permissions";
 import { AuditLog } from "./audit-log";
@@ -97,7 +100,7 @@ function Warehouses({ items }: { items: Warehouse[] }) {
   return (
     <>
       <h2>Warehouse network</h2>
-      <p>Each active site can serve as an origin or destination.</p>
+      <p>UK and China receive outbound cargo. Kenya is the delivery market.</p>
       <Action kind="warehouse" label="Add warehouse">
         <div className="desk-fields">
           <label>
@@ -106,13 +109,17 @@ function Warehouses({ items }: { items: Warehouse[] }) {
               <option disabled value="">
                 Choose a market
               </option>
-              {regions.map(([name, countries]) => (
-                <optgroup key={name} label={name}>
-                  {countries.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </optgroup>
+              {markets.map((m) => (
+                <option key={m}>{m}</option>
               ))}
+            </select>
+          </label>
+          <label>
+            Accepted freight
+            <select name="accepts">
+              <option value="Both">Air and sea</option>
+              <option>Air</option>
+              <option>Sea</option>
             </select>
           </label>
           <label>
@@ -130,7 +137,8 @@ function Warehouses({ items }: { items: Warehouse[] }) {
           <div>
             <strong>{place(w)}</strong>
             <small>
-              {w.address} · {w.active ? "Active" : "Inactive"}
+              {w.allowed_modes?.join(" / ")} · {w.address} ·{" "}
+              {w.active ? "Active" : "Inactive"}
             </small>
           </div>
           <Action
@@ -156,13 +164,18 @@ const available = (r: Rate, items: Warehouse[]) =>
   );
 function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
   const [mode, setMode] = useState<Rate["mode"]>("Air");
-  const active = items.filter((w) => w.active);
+  const [from, setFrom] = useState("");
+  const active = items.filter(
+    (w) => w.active && (!w.allowed_modes || w.allowed_modes.includes(mode)),
+  );
+  const origin = active.find((w) => w.id === from);
+  const terms = origin && tariff(origin.market, mode);
   return (
     <>
       <h2>Route rates</h2>
       <p>
-        Prices are in USD. Saving a matching route and mode replaces its rate
-        for future quotes. Set the reverse direction separately.
+        The origin and mode determine currency and billing unit. Changes apply
+        to future offers.
       </p>
       {active.length < 2 ? (
         <p>Activate at least two warehouses to set a rate.</p>
@@ -172,15 +185,28 @@ function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
             {["Origin", "Destination"].map((label) => (
               <label key={label}>
                 {label}
-                <select required defaultValue="" name={label.toLowerCase()}>
+                <select
+                  key={mode}
+                  required
+                  defaultValue=""
+                  name={label.toLowerCase()}
+                  onChange={(e) => {
+                    if (label === "Origin") setFrom(e.target.value);
+                  }}
+                >
                   <option value="" disabled>
                     Choose warehouse
                   </option>
-                  {active.map((w) => (
-                    <option value={w.id} key={w.id}>
-                      {place(w)}
-                    </option>
-                  ))}
+                  {active
+                    .filter(
+                      (w) =>
+                        (label === "Destination") === (w.market === "Kenya"),
+                    )
+                    .map((w) => (
+                      <option value={w.id} key={w.id}>
+                        {place(w)}
+                      </option>
+                    ))}
                 </select>
               </label>
             ))}
@@ -189,7 +215,10 @@ function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
               <select
                 name="mode"
                 value={mode}
-                onChange={(e) => setMode(e.target.value as Rate["mode"])}
+                onChange={(e) => {
+                  setMode(e.target.value as Rate["mode"]);
+                  setFrom("");
+                }}
               >
                 {modes.map((m) => (
                   <option key={m}>{m}</option>
@@ -197,28 +226,17 @@ function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
               </select>
             </label>
             <label key={mode}>
-              USD per {units[mode]}
+              {terms ? terms.currency + " per " + terms.basis : "Rate"}
               <input required type="number" min=".01" step=".01" name="unit" />
             </label>
-            {mode === "Road" && (
-              <label>
-                Route distance (km)
-                <input type="number" required min=".01" step=".01" name="km" />
-              </label>
-            )}
-            {(mode === "Specialist" || mode === "Road") && (
-              <label>
-                {mode === "Road" ? "Dispatch" : "Handling"} fee (USD)
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  step=".01"
-                  name="base"
-                  defaultValue="0"
-                />
-              </label>
-            )}
+            <label>
+              Minimum delivery days
+              <input required type="number" name="minDays" min="1" max="365" />
+            </label>
+            <label>
+              Maximum delivery days
+              <input required type="number" name="maxDays" min="1" max="365" />
+            </label>
           </div>
         </Action>
       )}
@@ -227,13 +245,15 @@ function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
           <div>
             <strong>{lane(r, items)}</strong>
             <small>
-              {r.mode} · {available(r, items) ? "Active" : "Inactive warehouse"}
+              {r.mode} ·{" "}
+              {r.minDays && r.maxDays
+                ? r.minDays + "–" + r.maxDays + " days · "
+                : null}
+              {available(r, items) ? "Active" : "Inactive warehouse"}
             </small>
           </div>
           <b>
-            {r.base ? usd(r.base) + " + " : ""}
-            {usd(r.unit)} / {units[r.mode]}
-            {r.km ? " × " + r.km + " km" : ""}
+            {money(r.unit, r.currency)} / {r.basis}
           </b>
         </div>
       ))}
@@ -242,7 +262,10 @@ function Rates({ items, rates }: { items: Warehouse[]; rates: Rate[] }) {
 }
 function Offer({ q, desk }: { q: Quote; desk: Desk }) {
   const rates = desk.rates.filter(
-    (r) => r.mode === q.cargo.mode && available(r, desk.warehouses),
+    (r) =>
+      r.mode === q.cargo.mode &&
+      matches(r, desk.warehouses, q.cargo.origin) &&
+      available(r, desk.warehouses),
   );
   const [revision, setRevision] = useState("");
   const rate = rates.find((r) => r.revision === revision);
@@ -268,7 +291,8 @@ function Offer({ q, desk }: { q: Quote; desk: Desk }) {
             <option value="">Match the requested route</option>
             {rates.map((r) => (
               <option value={r.revision} key={r.id}>
-                {lane(r, desk.warehouses)} · {usd(calculate(q.cargo, r).total)}
+                {lane(r, desk.warehouses)} ·{" "}
+                {money(calculate(q.cargo, r).total, r.currency)}
               </option>
             ))}
           </select>
@@ -281,8 +305,9 @@ function Offer({ q, desk }: { q: Quote; desk: Desk }) {
       )}
       {calc && (
         <p>
-          {calc.quantity} {calc.unit} × {usd(calc.price)} + {usd(calc.base)} ={" "}
-          <strong>{usd(calc.total)}</strong>
+          {calc.quantity} {calc.unit} × {money(calc.price, calc.currency)} +{" "}
+          {money(calc.base, calc.currency)} ={" "}
+          <strong>{money(calc.total, calc.currency)}</strong>
         </p>
       )}
       {freight && (
@@ -363,12 +388,13 @@ function RecordView({
         {offer && (
           <div className="issued">
             <div>
-              <small>Quoted total · USD</small>
-              <b>{usd(offer.total)}</b>
+              <small>Quoted total</small>
+              <b>{money(offer.total, offer.calculation?.currency)}</b>
               {offer.calculation && (
                 <small>
                   {offer.calculation.quantity} {offer.calculation.unit} ×{" "}
-                  {usd(offer.calculation.price)} + {usd(offer.calculation.base)}
+                  {money(offer.calculation.price, offer.calculation?.currency)}{" "}
+                  + {money(offer.calculation.base, offer.calculation?.currency)}
                 </small>
               )}
             </div>
@@ -382,6 +408,32 @@ function RecordView({
               {offer.terms}
             </div>
           </div>
+        )}
+        {!staff && offer && ["Confirmed", "Completed"].includes(status) && (
+          <details>
+            <summary>Payment instructions</summary>
+            {desk.payments?.some(
+              (m) => m.currency === (offer.calculation?.currency ?? "USD"),
+            ) ? (
+              desk.payments
+                .filter(
+                  (m) => m.currency === (offer.calculation?.currency ?? "USD"),
+                )
+                .map((m, i) => (
+                  <p key={i}>
+                    {m.name} · {m.currency}
+                    <br />
+                    {m.kind} · {m.provider}
+                    <br />
+                    Account {m.account}
+                    <br />
+                    {m.instructions}
+                  </p>
+                ))
+            ) : (
+              <p>Contact the team for payment instructions in this currency.</p>
+            )}
+          </details>
         )}
         <details>
           <summary>Original request</summary>
@@ -409,7 +461,10 @@ function RecordView({
           <div className="desk-row">
             <Action
               kind="confirm"
-              label={"Confirm quote · " + usd(offer!.total)}
+              label={
+                "Confirm quote · " +
+                money(offer!.total, offer!.calculation?.currency)
+              }
               quote={q}
             />
             <Action secondary kind="decline" quote={q} label="Decline quote" />
@@ -628,7 +683,7 @@ export function FreightDesk({
   const area = staff ? "Staff workspace" : "Customer portal";
   return (
     <>
-      <div className="workspace-top">
+      <FadingBar className="workspace-top">
         <div className="workspace-width">
           <button
             className="menu-trigger"
@@ -652,7 +707,7 @@ export function FreightDesk({
             </span>
           </Link>
         </div>
-      </div>
+      </FadingBar>
       <dialog
         ref={drawer}
         id="workspace-menu"
@@ -684,6 +739,26 @@ export function FreightDesk({
             ))}
           </nav>
           <div className="menu-bottom">
+            {(!staff ||
+              desk.role === "administrator" ||
+              desk.role === "operations") && (
+              <Link href="/orders">
+                Sourcing &amp; orders <Icon name="diagonal" />
+              </Link>
+            )}
+            {!staff && (
+              <Link href="/sourcing">
+                Source a product <Icon name="diagonal" />
+              </Link>
+            )}
+            {desk.role === "administrator" && (
+              <Link href="/manage">
+                Products, payments &amp; FX <Icon name="diagonal" />
+              </Link>
+            )}
+            <Link href="/marketplace">
+              UK marketplace <Icon name="diagonal" />
+            </Link>
             <Link href="/account">
               My account <Icon name="people" />
             </Link>
@@ -740,7 +815,12 @@ export function FreightDesk({
         {panel === "Overview" && role !== "pending" && (
           <div className="workspace-counts">
             {selectable.map(([label, key, name]) => (
-              <button key={key} onClick={() => go(name, key)}>
+              <button
+                key={key}
+                data-status={key}
+                aria-pressed={status === key}
+                onClick={() => go(name, key)}
+              >
                 <span>
                   {label}
                   <Icon name="diagonal" />

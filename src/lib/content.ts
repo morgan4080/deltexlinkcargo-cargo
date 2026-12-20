@@ -13,60 +13,14 @@ export const services = [
       "Move a full container, a shared load, vehicles or oversized cargo.",
     mode: "Sea",
   },
-  {
-    slug: "road-freight",
-    name: "Road freight",
-    description:
-      "Choose a full truck, groupage or GPS-tracked express transport.",
-    mode: "Road",
-  },
-  {
-    slug: "warehousing-and-distribution",
-    name: "Warehousing and distribution",
-    description: "Store, pick, pack and distribute goods near transport hubs.",
-    mode: null,
-  },
-  {
-    slug: "customs-clearance",
-    name: "Customs clearance",
-    description:
-      "Get help with declarations, classification and cargo release.",
-    mode: null,
-  },
-  {
-    slug: "specialist-logistics",
-    name: "Specialist logistics",
-    description:
-      "Arrange dangerous goods, pharmaceutical cold chain or urgent aircraft parts.",
-    mode: "Specialist",
-  },
 ] as const;
+export const origins = ["United Kingdom", "China"] as const;
+export const markets = [...origins, "Kenya"] as const;
 export const regions = [
-  ["East and Southern Africa", ["Kenya", "Tanzania", "Uganda"]],
-  ["West Africa", ["Nigeria", "Ghana", "Senegal", "Ivory Coast", "Cameroon"]],
-  ["Middle East", ["United Arab Emirates", "Saudi Arabia"]],
-  ["Global connections", ["Europe", "Asia", "The Americas"]],
+  ["UK to Kenya", ["United Kingdom"]],
+  ["China to Kenya", ["China"]],
 ] as const;
-export const cities = [
-  "Nairobi, Kenya",
-  "Mombasa, Kenya",
-  "Dar es Salaam, Tanzania",
-  "Kampala, Uganda",
-  "Lagos, Nigeria",
-  "Accra, Ghana",
-  "Dakar, Senegal",
-  "Abidjan, Ivory Coast",
-  "Douala, Cameroon",
-  "Dubai, UAE",
-  "Abu Dhabi, UAE",
-  "Riyadh, Saudi Arabia",
-  "Jeddah, Saudi Arabia",
-  "London, UK",
-  "Rotterdam, Netherlands",
-  "Shanghai, China",
-  "New York, USA",
-] as const;
-
+export const cities = markets;
 export type Service = (typeof services)[number];
 export type Mode = NonNullable<Service["mode"]>;
 export type Route = { mode: Mode | ""; origin: string; destination: string };
@@ -78,7 +32,7 @@ export type ContactInfo = {
   quote: boolean;
   contact: boolean;
 };
-export const emptyRoute: Route = { mode: "", origin: "", destination: "" };
+export const emptyRoute: Route = { mode: "", origin: "", destination: "Kenya" };
 export type ServiceRequest = {
   service: Service;
   option: string;

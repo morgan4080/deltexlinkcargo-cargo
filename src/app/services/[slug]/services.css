@@ -92,10 +92,8 @@
 .equipment a:focus-visible {
   outline-color: var(--scarlet);
 }
-.planner .quote label:not(.place) {
-  display: block;
-}
 .planner .preference {
+  display: block;
   margin-top: 24px;
 }
 .planner select,
@@ -313,3 +311,78 @@
   }
 }
 
+.service-page .service-hero {
+  background:
+    radial-gradient(
+      ellipse at 80% 100%,
+      color-mix(in srgb, var(--tint), var(--accent) 65%),
+      transparent 65%
+    ),
+    linear-gradient(120deg, var(--ink), var(--tint));
+}
+.service-hero :is(.crumb, em, .service-tag) {
+  color: var(--highlight);
+}
+.service-hero .service-tag {
+  margin-top: 36px;
+  gap: 10px;
+}
+.service-tag::before {
+  display: none;
+}
+.service-tag svg {
+  color: var(--mark);
+}
+.service-hero h1 {
+  margin-top: 16px;
+}
+.service-hero .service-actions .primary {
+  background: var(--highlight);
+}
+.service-hero .service-actions .primary:hover {
+  background: white;
+}
+.service-hero img {
+  box-shadow:
+    10px 10px 0 -3px var(--tint),
+    10px 10px 0 -2px var(--highlight);
+  border-top-right-radius: clamp(64px, 9vw, 140px);
+}
+.service-page .planner {
+  background-color: color-mix(in srgb, var(--wash), white 48%);
+}
+.service-page .choices button:is(:hover, [aria-pressed="true"]) strong,
+.service-page .equipment :is(em, .tag, svg, a),
+.service-page .checks span,
+.service-page .questions .link,
+.service-page .marker {
+  color: var(--accent);
+}
+.service-page .choices button:is(:hover, [aria-pressed="true"]) .marker {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.checks > div {
+  border: 0;
+  padding: 24px;
+  background: color-mix(in srgb, var(--wash), white 45%);
+  border-radius: 18px;
+}
+.service-page .checks span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+@media (max-width: 640px) {
+  .checks {
+    gap: 14px;
+  }
+  .service-hero .service-tag {
+    margin-top: 20px;
+  }
+}

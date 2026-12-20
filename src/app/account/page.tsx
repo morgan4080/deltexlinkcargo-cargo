@@ -1,3 +1,4 @@
+import { FadingBar } from "@/components/fading-bar";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -29,7 +30,7 @@ async function Settings() {
   const staff = user.role === "staff";
   return (
     <>
-      <div className="workspace-top">
+      <FadingBar className="workspace-top">
         <div className="workspace-width">
           <Brand />
           <form action={signOut}>
@@ -38,7 +39,7 @@ async function Settings() {
             </button>
           </form>
         </div>
-      </div>
+      </FadingBar>
       <div className="workspace-hero hero">
         <BackgroundRipple />
         <div className="workspace-width">
@@ -63,7 +64,7 @@ async function Settings() {
 }
 export default function AccountPage() {
   return (
-    <main className="workspace settings">
+    <main className="workspace settings" data-tone="source">
       <Suspense fallback={<p>Loading your account…</p>}>
         <Settings />
       </Suspense>

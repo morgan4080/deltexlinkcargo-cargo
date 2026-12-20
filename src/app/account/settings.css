@@ -13,7 +13,7 @@
 .settings-back {
   display: inline-flex;
   gap: 9px;
-  color: var(--lilac);
+  color: var(--highlight);
   font-size: 15px;
 }
 .settings-back:hover {
@@ -50,7 +50,7 @@
 .settings-card legend:before {
   content: "";
   display: inline-block;
-  background: var(--scarlet);
+  background: var(--accent);
   width: 4px;
   height: 17px;
   transform: skew(-16deg);
@@ -74,8 +74,8 @@
 .channel-icon {
   display: grid;
   place-items: center;
-  background: #eeedff;
-  color: var(--scarlet);
+  background: var(--wash);
+  color: var(--accent);
   width: 44px;
   height: 44px;
   flex: none;

@@ -1,4 +1,4 @@
-import { usd } from "./freight";
+import { money } from "./freight";
 type Payload = {
   name?: string;
   account?: string;
@@ -7,6 +7,7 @@ type Payload = {
   origin?: string;
   destination?: string;
   total?: number;
+  currency?: string;
   transit?: string;
   number?: string;
   station?: string;
@@ -140,7 +141,7 @@ export function customerEmail(
       typeof p.total === "number" &&
       ["Quote issued", "Quote confirmed", "Request linked"].includes(kind)
     )
-      fields.push(["Quoted total", usd(p.total) + " USD"]);
+      fields.push(["Quoted total", money(p.total, p.currency)]);
     if (
       p.transit &&
       ["Quote issued", "Quote confirmed", "Request linked"].includes(kind)

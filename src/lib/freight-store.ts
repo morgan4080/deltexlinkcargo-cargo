@@ -11,6 +11,8 @@ import {
   type Warehouse,
   actionSchema,
   calculate,
+  matches,
+  tariff,
   requestSchema,
   units,
   milestones,
@@ -62,7 +64,7 @@ async function network(
 ) {
   const warehouses = (
     await sql.query<Warehouse>(
-      "SELECT * FROM freight.warehouses ORDER BY market,name",
+      "SELECT * FROM freight.warehouses WHERE market IN ('United Kingdom','China','Kenya') AND name NOT LIKE '%(Demo)' ORDER BY market,name",
     )
   ).rows;
   const rates = !prices
@@ -70,7 +72,10 @@ async function network(
     : (await sql.query(rateSQL + " ORDER BY mode")).rows.map(
         ({ price, ...lane }) => ({ ...lane, ...price }) as Rate,
       );
-  return { warehouses, rates };
+  return {
+    warehouses,
+    rates: rates.filter((r) => !!r.currency && matches(r, warehouses)),
+  };
 }
 type Row = {
   ref: string;
@@ -112,6 +117,20 @@ export async function loadDesk(account: Account): Promise<Desk> {
           enabled: !!(process.env.RESEND_API_KEY && process.env.MAIL_FROM),
         }
       : null,
+    payments: staff
+      ? []
+      : (
+          await db().query(
+            "SELECT data FROM freight.payment_methods WHERE active AND data->>'currency'=ANY($1::text[])",
+            [
+              rows
+                .filter((r) =>
+                  ["Confirmed", "Completed"].includes(r.data.status),
+                )
+                .map((r) => r.data.offer?.calculation?.currency ?? "USD"),
+            ],
+          )
+        ).rows.map((r) => r.data),
     quotes: rows.map(({ data, ...row }) => ({ ...data, ...row })),
     ...(can(role, "warehouse") || can(role, "rate")
       ? await network(db(), can(role, "rate"))
@@ -185,8 +204,13 @@ export async function change(account: Account, form: FormData) {
     if (a.action === "warehouse") {
       check(staff);
       const result = await sql.query(
-        "INSERT INTO freight.warehouses(name,market,address) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-        [a.name, a.market, a.address],
+        "INSERT INTO freight.warehouses(name,market,address,allowed_modes) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+        [
+          a.name,
+          a.market,
+          a.address,
+          a.accepts === "Both" ? ["Air", "Sea"] : [a.accepts],
+        ],
       );
       check(result.rowCount, "This warehouse already exists in that market.");
       return "Warehouse added.";
@@ -201,11 +225,18 @@ export async function change(account: Account, form: FormData) {
     }
     if (a.action === "rate") {
       check(staff);
-      const { origin, destination, mode, unit, base, km } = a.rate;
+      const { origin, destination, mode, unit } = a.rate;
+      const { warehouses } = await network(sql, false);
+      check(
+        matches(a.rate, warehouses),
+        "Select an eligible UK or China origin and a Kenya destination.",
+      );
       const price = {
         unit,
-        base: mode === "Road" || mode === "Specialist" ? base : 0,
-        km: mode === "Road" ? km : undefined,
+        minDays: a.rate.minDays,
+        maxDays: a.rate.maxDays,
+        base: 0,
+        ...tariff(warehouses.find((w) => w.id === origin)!.market, mode),
         revision: randomUUID(),
       };
       const result = await sql.query(
@@ -237,7 +268,11 @@ export async function change(account: Account, form: FormData) {
         if (freight) {
           const { rates, warehouses } = await network(sql);
           const rate = rates.find(
-            (r) => r.revision === a.revision && r.mode === q.cargo.mode,
+            (r) =>
+              r.revision === a.revision &&
+              r.mode === q.cargo.mode &&
+              matches(r, warehouses, q.cargo.origin) &&
+              q.cargo.destination === "Kenya",
           );
           check(rate, "Choose a current route rate.");
           const label = (id: string) => {

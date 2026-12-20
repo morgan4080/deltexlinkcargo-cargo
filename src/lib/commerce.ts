@@ -1,0 +1,125 @@
+import { z } from "zod";
+import { origins } from "./content";
+import { modes } from "./freight";
+
+const label = z.string().trim().min(1).max(120);
+const note = z.string().trim().max(900);
+const count = z.coerce.number().int().positive().max(10000);
+const amount = z.coerce.number().positive().max(1e8).multipleOf(0.01);
+export const currencies = ["KES", "GBP", "USD", "CNY", "EUR"] as const;
+const currency = z.enum(currencies);
+const link = z.url({ protocol: /^https?$/ }).max(1200);
+export const methodSchema = z.object({
+  name: label,
+  kind: z.enum(["Paybill", "Bank", "Other"]),
+  provider: label,
+  account: label,
+  instructions: note,
+  currency,
+});
+export const productSchema = z
+  .object({
+    name: label,
+    kind: z.enum(["Single", "Pallet"]),
+    price: amount,
+    purchasePrice: amount,
+    purchaseBasis: z.enum(["item", "lot"]),
+    pack: count,
+    description: note.min(1),
+    longDescription: z.string().trim().min(1).max(5000),
+    estimated: z.preprocess((v) => v === "on", z.boolean()),
+    weight: z.coerce.number().positive().max(50000).multipleOf(0.001),
+    length: z.coerce.number().positive().max(3000),
+    width: z.coerce.number().positive().max(3000),
+    height: z.coerce.number().positive().max(3000),
+    gallery: z
+      .array(
+        z.union([
+          z.string().regex(/^\/api\/product-photos\/[a-f0-9-]{36}$/),
+          z.string().regex(/^\/products\/[a-z-]+\.webp$/),
+          link.refine((u) => u.startsWith("https://")),
+        ]),
+      )
+      .max(10),
+  })
+  .refine((p) =>
+    p.kind === "Pallet"
+      ? p.pack > 1
+      : p.pack === 1 && p.purchaseBasis === "item",
+  );
+export const sourceSchema = z.object({
+  origin: z.enum(origins),
+  mode: z.enum(modes),
+  currency,
+  budget: z.union([z.literal(""), amount]),
+  notes: note,
+  items: z
+    .array(
+      z.object({
+        name: label,
+        url: z.union([z.literal(""), link]),
+        quantity: count,
+        details: note,
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+export const buySchema = z.object({ quantity: count, mode: z.enum(modes) });
+export const offerSchema = z.object({
+  total: amount,
+  currency,
+  terms: note.min(1),
+});
+export const receiptSchema = z.object({ method: z.uuid(), reference: label });
+export type Method = z.infer<typeof methodSchema>;
+export type Product = Omit<
+  z.infer<typeof productSchema>,
+  "purchasePrice" | "purchaseBasis" | "gallery"
+> & {
+  sample?: boolean;
+  image?: string;
+  gallery?: string[];
+  purchasePrice?: number;
+  purchaseBasis?: "item" | "lot";
+};
+export const listingPath = (id: string) => "/marketplace?listing=" + id;
+export type Listing<T> = {
+  id: string;
+  active: boolean;
+  version: number;
+  data: T;
+};
+export type Item = Listing<Product> & { stock: number };
+export type Payment = Listing<Method>;
+export const steps = [
+  "Requested",
+  "Quoted",
+  "Awaiting payment",
+  "Payment review",
+  "Paid",
+  "Purchased",
+  "At warehouse",
+  "Shipped",
+  "Delivered",
+] as const;
+export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
+  budget?: number | "";
+  product?: {
+    estimate?: import("./pricing").Lane & { shipping: number; total: number };
+    id: string;
+    pack: number;
+    quantity: number;
+    subtotal: number;
+  };
+  status: (typeof steps)[number] | "Cancelled";
+  offer?: z.infer<typeof offerSchema>;
+  receipt?: { name: string; reference: string };
+  history: { status: string; at: string; note: string }[];
+};
+export type Order = {
+  id: string;
+  version: number;
+  data: OrderData;
+  customer: string;
+};

@@ -71,3 +71,54 @@
     gap: 6px;
   }
 }
+
+.account.hero {
+  background:
+    linear-gradient(110deg, #10132bf5 4%, #171947bf 55%, #17194755),
+    url("../../assets/port.jpg") center / cover;
+}
+.account.hero:has([data-tone="air"]) {
+  background:
+    linear-gradient(110deg, #10132bf5, #033842aa),
+    url("../../assets/air-cargo.jpg") center/cover;
+}
+.login-layout {
+  width: min(100%, 1150px);
+  margin: clamp(40px, 10vh, 124px) auto;
+  display: grid;
+  grid-template-columns: 1fr minmax(380px, 480px);
+  gap: 6%;
+  align-items: center;
+}
+.login-layout .account-card {
+  margin: 0;
+  box-shadow: 0 26px 90px #08091944;
+}
+.login-layout .account-card :is(em, .tag, a) {
+  color: var(--accent);
+}
+.login-intro p {
+  margin-top: 22px;
+  color: white;
+  font-size: clamp(44px, 6vw, 82px);
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.06em;
+}
+.login-intro em {
+  display: block;
+  margin-top: 6px;
+}
+.login-intro :is(.tag, em) {
+  color: var(--highlight);
+}
+@media (max-width: 800px) {
+  .login-layout {
+    display: block;
+    max-width: 480px;
+    margin: 40px auto;
+  }
+  .login-intro {
+    display: none;
+  }
+}
