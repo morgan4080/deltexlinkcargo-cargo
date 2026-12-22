@@ -40,6 +40,8 @@ Use /login?view=signup or /login?view=reset. Keep Strapi public registration dis
 
 Set SMTP_HOST=smtp-relay.brevo.com, SMTP_PORT=587, SMTP_USER and either SMTP_KEY_FILE (an absolute path readable by the server) or SMTP_PASSWORD in Next.js. Use a verified MAIL_FROM, PUBLIC_EMAIL for replies and PORTAL_ORIGIN for links. CONTACT_TO receives contact enquiries. ORDER_TO receives staff action prompts and suggested responses. Leave SMTP_HOST empty to use the existing Resend integration. MAIL_DISABLED=true disables delivery. Never commit credentials.
 
+Account messages use the domain saved during email verification. Orders retain their own checkout domain through later staff updates. Only deltexlinkcargo.com and deltexlinkcargo.co.uk are accepted, with www normalized to the corresponding apex. Legacy emails use the signup domain if present, then PORTAL_ORIGIN. Apply deploy/operations.sql before rolling out this change.
+
 Check pending freight.mail rows before enabling delivery. Verification codes and contact receipts go directly to the provider. Welcome, password changes and opted-in account, order and shipment updates use the database queue. Delivery attempts stop after six failures. SMTP acceptance does not guarantee inbox delivery or deduplication. Run npm run verify:operations for simulated deliveries.
 
 For a deliberate production catalogue import, run the six import scripts (catalogue, halifax, boards, taps, sip and dunelm) from the deployed release under the service account with its web environment and the --production-deltexlinkcargo flag. The flag restricts imports to the deltexlinkcargo database. Importing the UK catalogue refreshes matching catalogue details and retires the four sample products. Other stock imports only add missing listings.
@@ -52,12 +54,12 @@ the target branch with `deploy_production` enabled.
 
 | Branch | Domain | GitHub environment | Web / CMS ports | Database |
 | --- | --- | --- | --- | --- |
-| deltexlinkcargo | deltexlinkcargo.com | production | 3107 / 1348 | deltexlinkcargo |
+| deltexlinkcargo | deltexlinkcargo.com and deltexlinkcargo.co.uk | production | 3107 / 1348 | deltexlinkcargo |
 | deltexcargo | deltexcargo.com | production-deltexcargo | 3108 / 1349 | deltexcargo |
 
 Restrict each environment to its named branch. Give each a separate forced-command
 SSH key (`DEPLOY_SSH_PRIVATE_KEY`) and pinned `SSH_KNOWN_HOSTS`. Use the reviewed
-`deploy/setup-server.sh` and `deploy/enable-site.sh` for Deltex Link Cargo.
+`deploy/setup-server.sh` and `deploy/enable-site.sh` for Deltex Link Cargo. Run `bash deploy/enable-site.sh --uk` for the second virtual host after both UK DNS names point at the server. Both domains share one release, database and Brevo configuration. Actions checks both public sites and origins on each deltexlinkcargo deployment.
 For Deltex Cargo run `sudo bash deploy/setup-deltexcargo.sh /absolute/path/to/key.pub`
 from a trusted copy on the host. The script renders the second site's provisioning files
 from the same templates. Keep secrets in each site's own `/etc/<branch>/` directory.

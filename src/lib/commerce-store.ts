@@ -1,4 +1,5 @@
 import "server-only";
+import { siteOrigin, type Site } from "./site";
 import type { PoolClient } from "pg";
 import type { OrderData } from "./commerce";
 import { quoteMix } from "./catalogue";
@@ -24,6 +25,7 @@ async function alertTeam(
   id: string,
   version: number,
   status: OrderData["status"],
+  site?: Site,
 ) {
   const recipient = process.env.ORDER_TO;
   if (
@@ -43,7 +45,7 @@ async function alertTeam(
       "staff-order:" + id + ":" + version,
       recipient,
       "Staff " + status,
-      { ref: id.slice(0, 8).toUpperCase() },
+      { site, ref: id.slice(0, 8).toUpperCase() },
     ],
   );
 }
@@ -109,7 +111,11 @@ async function changeStock(
     [complete ? 1 : 0, parcel.data, parcel.id],
   );
 }
-export async function saveCommerce(account: Account, form: FormData) {
+export async function saveCommerce(
+  account: Account,
+  form: FormData,
+  site?: Site,
+) {
   const fields = Object.fromEntries(form);
   const action = fields.action;
   const customer = account.role === "authenticated";
@@ -254,10 +260,7 @@ export async function saveCommerce(account: Account, form: FormData) {
             "The selected stock is unavailable.",
           );
           const code = whole ? "PARCEL" : variant!.code;
-          const url = new URL(
-            listingPath(item.id),
-            process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
-          );
+          const url = new URL(listingPath(item.id), siteOrigin(site));
           url.searchParams.set("variant", code);
           request = {
             origin: p.origin,
@@ -300,10 +303,7 @@ export async function saveCommerce(account: Account, form: FormData) {
             mix && mix.quantity === quantity,
             "Check the variant quantities and minimum order.",
           );
-          const url = new URL(
-            listingPath(item.id),
-            process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
-          );
+          const url = new URL(listingPath(item.id), siteOrigin(site));
           request = {
             origin: "United Kingdom",
             mode,
@@ -365,13 +365,7 @@ export async function saveCommerce(account: Account, form: FormData) {
               {
                 name: p.name,
                 quantity,
-                url: new URL(
-                  listingPath(item.id),
-                  process.env.PORTAL_ORIGIN ||
-                    (process.env.NODE_ENV === "production"
-                      ? "https://deltexlinkcargo.com"
-                      : "http://127.0.0.1:" + (process.env.PORT || "4173")),
-                ).href,
+                url: new URL(listingPath(item.id), siteOrigin(site)).href,
                 details:
                   (p.kind === "Pallet"
                     ? p.pack + " units per pallet · "
@@ -395,6 +389,7 @@ export async function saveCommerce(account: Account, form: FormData) {
           account.accountId,
           {
             ...request,
+            site,
             status: "Requested",
             history: [
               {
@@ -409,12 +404,12 @@ export async function saveCommerce(account: Account, form: FormData) {
           },
         ],
       );
-      await alertTeam(sql, result.rows[0].id, 1, "Requested");
+      await alertTeam(sql, result.rows[0].id, 1, "Requested", site);
       await queueCustomer(
         sql,
         account.accountId,
         "Order Requested",
-        { ref: result.rows[0].id.slice(0, 8).toUpperCase() },
+        { site, ref: result.rows[0].id.slice(0, 8).toUpperCase() },
         "order:" + result.rows[0].id + ":1",
       );
       return (
@@ -512,12 +507,13 @@ export async function saveCommerce(account: Account, form: FormData) {
       [d, id],
     );
     if (customer || d.status === "Paid")
-      await alertTeam(sql, id!, version + 1, d.status);
+      await alertTeam(sql, id!, version + 1, d.status, d.site);
     await queueCustomer(
       sql,
       order.owner,
       action === "reject" ? "Payment correction" : "Order " + d.status,
       {
+        site: d.site,
         ref: id!.slice(0, 8).toUpperCase(),
         total: d.offer?.total,
         currency: d.offer?.currency,

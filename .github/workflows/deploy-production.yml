@@ -96,10 +96,20 @@ jobs:
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST || '169.58.80.2' }}
         run: |
-          domain="$SITE.com"
-          for path in / /login /sourcing /shopping /marketplace /account /portal /staff; do
-            curl --fail --silent --show-error --max-time 20 --resolve "$domain:443:$DEPLOY_HOST" "https://$domain$path" -o /dev/null
-            curl --fail --silent --show-error --max-time 20 --retry 3 "https://$domain$path" -o /dev/null
+          domains=("$SITE.com")
+          if [[ "$SITE" == deltexlinkcargo ]]; then
+            domains+=(deltexlinkcargo.co.uk)
+          fi
+          for domain in "${domains[@]}"; do
+            echo "Checking $domain"
+            for path in / /login /sourcing /shopping /marketplace /account /portal /staff; do
+              curl --fail --silent --show-error --max-time 20 --retry 2 --resolve "$domain:443:$DEPLOY_HOST" "https://$domain$path" -o /dev/null
+              curl --fail --silent --show-error --max-time 20 --retry 3 "https://$domain$path" -o /dev/null
+            done
+            curl -fsS --max-time 20 --retry 3 "https://$domain/" -o "$RUNNER_TEMP/home.html"
+            grep -Fq '<title>' "$RUNNER_TEMP/home.html"
+            if [[ "$SITE" == deltexlinkcargo ]]; then
+              curl -fsS --max-time 20 --retry 3 "https://$domain/login?view=signup" -o "$RUNNER_TEMP/signup.html"
+              grep -Fq 'Send verification code' "$RUNNER_TEMP/signup.html"
+            fi
           done
-          curl -fsS "https://$domain/" -o "$RUNNER_TEMP/home.html"
-          grep -Fq '<title>' "$RUNNER_TEMP/home.html"

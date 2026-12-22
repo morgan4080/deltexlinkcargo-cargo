@@ -2,8 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 domain=deltexlinkcargo.com
-file=/etc/nginx/sites-available/deltexlinkcargo.conf
-enabled=/etc/nginx/sites-enabled/deltexlinkcargo.conf
+site=deltexlinkcargo
+if [[ ${1:-} == --uk ]]; then
+  domain=deltexlinkcargo.co.uk
+  site=deltexlinkcargo-uk
+fi
+file=/etc/nginx/sites-available/$site.conf
+enabled=/etc/nginx/sites-enabled/$site.conf
 root=/var/www/deltexlinkcargo-acme
 install -d -m 0755 "$root"
 if [[ ! -f /etc/letsencrypt/live/$domain/fullchain.pem ]]; then
@@ -14,7 +19,8 @@ if [[ ! -f /etc/letsencrypt/live/$domain/fullchain.pem ]]; then
   certbot certonly --non-interactive --webroot -w "$root" --cert-name "$domain" -d "$domain" -d "www.$domain" --deploy-hook "systemctl reload nginx"
 fi
 install -m 0644 nginx/deltexlinkcargo-cloudflare.conf /etc/nginx/snippets/
-install -m 0644 nginx/deltexlinkcargo.conf "$file"
+sed "s/deltexlinkcargo[.]com/$domain/g" nginx/deltexlinkcargo.conf > "$file"
+chmod 0644 "$file"
 [[ -L $enabled ]] || ln -s "$file" "$enabled"
 nginx -t
 systemctl reload nginx

@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 Object.assign(process.env, {
   SMTP_HOST: "",
+  PORTAL_ORIGIN: "https://deltexlinkcargo.com",
   ORDER_TO: "b@example.invalid",
   RESEND_API_KEY: "simulated",
   MAIL_FROM: "test@example.invalid",
@@ -11,6 +12,18 @@ const assert = require("node:assert/strict");
 const pg = require("pg");
 const { readFileSync } = require("fs");
 const { randomUUID } = require("node:crypto");
+const { siteFromHost, siteOrigin } = require("../src/lib/site.ts");
+const uk = "deltexlinkcargo.co.uk",
+  primary = "deltexlinkcargo.com";
+assert.equal(siteFromHost("WWW.DELTEXLINKCARGO.CO.UK:443"), uk);
+for (const bad of [
+  "deltexlinkcargo.com.evil.invalid",
+  "deltexlinkcargo.co.uk@evil.invalid",
+  "evil.invalid",
+  "deltexlinkcargo.co.uk,evil.invalid",
+])
+  assert.equal(siteOrigin(bad), "https://" + primary);
+assert.equal(siteOrigin(undefined, uk), "https://" + uk);
 const { loadDesk, change } = require("../src/lib/freight-store.ts");
 const { dispatchBatch } = require("../src/lib/mail-worker.ts");
 const { customerEmail, emailEvents } = require("../src/lib/customer-email.ts");
@@ -60,7 +73,19 @@ const a = user("alice"),
       ),
     );
     await setup.query(
+      "INSERT INTO freight.email_challenges(email,purpose,digest,site) VALUES('b@example.invalid','signup','',$1)",
+      [uk],
+    );
+    await setup.query(
       "INSERT INTO up_users VALUES(1,'alice','alice','a@example.invalid',false,true),(2,'ops','ops','o@example.invalid',false,true),(3,'buyer','Buyer','b@example.invalid',false,true); INSERT INTO up_users_role_lnk VALUES(1,2),(2,2),(3,1);INSERT INTO freight.staff_access VALUES('alice','administrator')",
+    );
+    assert.equal(
+      (
+        await db().query(
+          "SELECT payload->>'site' AS site FROM freight.mail WHERE kind='Welcome'",
+        )
+      ).rows[0].site,
+      uk,
     );
     assert.equal((await loadDesk(o)).role, "pending");
     const warehouse = {
@@ -108,11 +133,11 @@ const a = user("alice"),
       tariff,
       requestSchema,
     } = require("../src/lib/freight.ts");
-    const submit = (actor, action, fields = {}) => {
+    const submit = (actor, action, fields = {}, site = primary) => {
       const f = new FormData();
       f.set("action", action);
       for (const [key, value] of Object.entries(fields)) f.set(key, value);
-      return saveCommerce(actor, f);
+      return saveCommerce(actor, f, site);
     };
     const { settleKes } = require("../src/lib/pricing-store.ts");
     assert.deepEqual(await settleKes(db(), 66000, "KES"), {
@@ -388,6 +413,10 @@ const a = user("alice"),
       sms: true,
     };
     const saved = await updateProfile(c, consent);
+    await db().query(
+      "UPDATE freight.profiles SET signup_site=$1 WHERE account='buyer'",
+      [uk],
+    );
     assert.equal(saved.profile.phone, "+12025550100");
     assert.deepEqual(await getProfile(c), saved.profile);
     assert.equal((await getProfile(a)).name, "");
@@ -488,7 +517,7 @@ const a = user("alice"),
     await assert.rejects(
       submit(c, "buy", { ...mixBuy, mix: JSON.stringify({ unknown: 51 }) }),
     );
-    await submit(c, "buy", mixBuy);
+    await submit(c, "buy", mixBuy, uk);
     const mixOrder = (
       await db().query(
         "SELECT id,data FROM freight.orders WHERE data#>>'{product,id}'=$1",
@@ -497,6 +526,7 @@ const a = user("alice"),
     ).rows[0];
     assert.equal(mixOrder.data.product.kes.total, 6510);
     assert.equal(mixOrder.data.items.length, 2);
+    assert.equal(new URL(mixOrder.data.items[0].url).hostname, uk);
     assert.equal(mixOrder.data.product.tier, "wholesale");
     assert.equal(
       new URL(mixOrder.data.items[1].url).searchParams.get("variant"),
@@ -668,7 +698,17 @@ const a = user("alice"),
         note: "Sample event",
       });
     assert.equal((await loadDesk(c)).quotes[0].status, "Completed");
-    const sent = [];
+    const sent = [],
+      captures = [];
+    const ukRef = mixOrder.id.slice(0, 8).toUpperCase();
+    const ukEvents = (
+      await db().query(
+        "SELECT payload->>'site' AS site FROM freight.mail WHERE payload->>'ref'=$1",
+        [ukRef],
+      )
+    ).rows;
+    assert(ukEvents.length >= 7 && ukEvents.every((e) => e.site === uk));
+
     let count = 0;
     global.fetch = async (url, options) => {
       const msg = JSON.parse(options.body);
@@ -677,6 +717,7 @@ const a = user("alice"),
       assert(msg.text.length > 50);
       if (!count++) throw Error("simulate failure");
       sent.push(msg.subject);
+      captures.push(msg);
       return Response.json({ id: "capture-only" });
     };
     await dispatchBatch();
@@ -687,6 +728,20 @@ const a = user("alice"),
     for (let i = 0; i < 5; i++) await dispatchBatch();
     assert(sent.some((s) => s.includes("Payment confirmed")));
     assert(sent.some((s) => s.includes("sourcing request")));
+    const delivery = captures.filter((m) => m.subject.includes(ukRef));
+    assert(
+      delivery.length >= 7 &&
+        delivery.every(
+          (m) =>
+            m.html.includes("https://" + uk + "/") &&
+            m.text.includes("https://" + uk + "/"),
+        ),
+    );
+    assert(
+      captures.some((m) => m.text.includes("https://" + primary + "/orders")),
+    );
+    assert(captures.some((m) => m.text.includes("https://" + uk + "/account")));
+    assert(captures.some((m) => m.text.includes("https://" + uk + "/login")));
     const deliveredCount = sent.length;
     assert(deliveredCount > 11);
     assert(sent.some((s) => s.includes("Payment needs review")));
@@ -705,7 +760,16 @@ const a = user("alice"),
       return Response.json({ id: "captured" });
     };
     const address = "otp@example.invalid";
-    assert(await requestCode(address, "signup"));
+    assert(await requestCode(address, "signup", uk));
+    assert.equal(
+      (
+        await db().query(
+          "SELECT site FROM freight.email_challenges WHERE email=$1",
+          [address],
+        )
+      ).rows[0].site,
+      uk,
+    );
     assert(!(await requestCode(address, "signup")));
     const attempt = (purpose, code) =>
       finishAccess(
@@ -774,7 +838,7 @@ const a = user("alice"),
     assert.equal(
       (
         await db().query(
-          "SELECT count(*)::int AS n FROM freight.audit WHERE action='Account preferences saved' AND entity='buyer'",
+          "SELECT count(*)::int AS n FROM freight.audit WHERE action='Account preferences saved' AND entity='buyer' AND actor='buyer'",
         )
       ).rows[0].n,
       2,

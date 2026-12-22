@@ -109,6 +109,7 @@ export const steps = [
   "Delivered",
 ] as const;
 export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
+  site?: import("./site").Site;
   budget?: number | "";
   product?: {
     stockCode?: string;

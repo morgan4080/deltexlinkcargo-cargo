@@ -5,6 +5,7 @@ import { customerEmail } from "./customer-email";
 import { deliver, mailEnabled } from "./mail";
 import { z } from "zod";
 
+import { siteOrigin, type Site } from "./site";
 type Purpose = "signup" | "reset";
 function secret() {
   const value = process.env.ACCOUNT_BRIDGE_SECRET;
@@ -17,7 +18,11 @@ function digest(email: string, purpose: Purpose, code: string) {
     .update(JSON.stringify([email, purpose, code]))
     .digest("hex");
 }
-export async function requestCode(email: string, purpose: Purpose) {
+export async function requestCode(
+  email: string,
+  purpose: Purpose,
+  site?: Site,
+) {
   if (!mailEnabled()) throw Error("Email unavailable");
   const code = randomInt(100000, 1000000).toString();
   const hash = digest(email, purpose, code);
@@ -31,12 +36,12 @@ export async function requestCode(email: string, purpose: Purpose) {
     );
     if (recent.rows[0].n >= 40) return false;
     const result = await sql.query(
-      `INSERT INTO freight.email_challenges AS c(email,purpose,digest) VALUES($1,$2,$3)
- ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,purpose=excluded.purpose,attempts=0,issued=now(),
+      `INSERT INTO freight.email_challenges AS c(email,purpose,digest,site) VALUES($1,$2,$3,$4)
+ ON CONFLICT(email) DO UPDATE SET site=excluded.site,digest=excluded.digest,purpose=excluded.purpose,attempts=0,issued=now(),
  sends=CASE WHEN c.window_start<now()-interval '1 hour' THEN 1 ELSE c.sends+1 END,
  window_start=CASE WHEN c.window_start<now()-interval '1 hour' THEN now() ELSE c.window_start END
  WHERE c.issued<now()-interval '60 seconds' AND (c.sends<5 OR c.window_start<now()-interval '1 hour')`,
-      [email, purpose, hash],
+      [email, purpose, hash, site],
     );
     return !!result.rowCount;
   });
@@ -46,7 +51,7 @@ export async function requestCode(email: string, purpose: Purpose) {
       kind: purpose === "signup" ? "Verify signup" : "Verify reset",
       payload: { code },
     },
-    process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
+    siteOrigin(site),
   );
   await deliver({ to: [email], ...body }, randomUUID());
   return true;
@@ -63,7 +68,7 @@ export async function finishAccess(
     `UPDATE freight.email_challenges SET attempts=attempts+1,
  digest=CASE WHEN digest=$3 THEN '' ELSE digest END
  WHERE email=$1 AND purpose=$2 AND attempts<5 AND digest<>'' AND issued>now()-interval '10 minutes'
- RETURNING digest='' AS valid`,
+ RETURNING digest='' AS valid,site`,
     [email, purpose, digest(email, purpose, code)],
   );
   if (!used.rows[0]?.valid)
@@ -99,8 +104,8 @@ export async function finishAccess(
     );
     if (purpose === "signup") {
       await sql.query(
-        "INSERT INTO freight.profiles(account,display_name,email_consent) VALUES($1,$2,$3)",
-        [account, name, updates ? email : null],
+        "INSERT INTO freight.profiles(account,display_name,email_consent,signup_site) VALUES($1,$2,$3,$4)",
+        [account, name, updates ? email : null, used.rows[0].site],
       );
       await sql.query(
         "UPDATE freight.mail SET payload=jsonb_set(payload,'{name}',to_jsonb($2::text)) WHERE id=$1 AND sent IS NULL",

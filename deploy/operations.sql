@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS freight.profiles (
  version integer NOT NULL DEFAULT 1, updated timestamptz NOT NULL DEFAULT now(),
  CHECK (phone ~ '^[+][1-9][0-9]{7,14}$' OR (phone='' AND NOT whatsapp AND NOT sms))
 );
+ALTER TABLE freight.profiles ADD COLUMN IF NOT EXISTS signup_site text;
 GRANT SELECT,INSERT,UPDATE ON freight.profiles TO deltex_freight_app;
 CREATE OR REPLACE VIEW freight.identities WITH (security_barrier=true) AS
  SELECT u.document_id AS account,u.username,u.email,r.type AS kind
@@ -47,7 +48,8 @@ BEGIN
  IF NOT FOUND THEN RETURN NULL; END IF;
  IF person.kind='authenticated' THEN
    INSERT INTO freight.mail(id,recipient,kind,payload)
-   VALUES('welcome:'||person.account,person.email,'Welcome',jsonb_build_object('name',person.username,'account',person.account))
+   VALUES('welcome:'||person.account,person.email,'Welcome',jsonb_build_object('name',person.username,'account',person.account,
+       'site',(SELECT site FROM freight.email_challenges WHERE email=lower(person.email) AND purpose='signup' AND digest='' AND issued>now()-interval '10 minutes')))
    ON CONFLICT DO NOTHING;
    IF FOUND THEN
      INSERT INTO freight.audit(actor,role,action,entity) VALUES('Strapi','system','Customer account activated',person.account);
@@ -103,7 +105,7 @@ BEGIN
      WHERE i.account=NEW.owner AND i.kind='authenticated' AND p.email_consent=i.email;
    IF NEW.owner IS NULL THEN recipient_email:=NEW.data->>'email'; END IF;
    IF recipient_email IS NOT NULL AND NEW.ref NOT LIKE 'DEMO-%' THEN
-     msg:=jsonb_build_object('ref',NEW.ref,'account',NEW.owner,'mode',NEW.data#>>'{cargo,mode}',
+     msg:=jsonb_build_object('ref',NEW.ref,'site',NEW.data->>'site','account',NEW.owner,'mode',NEW.data#>>'{cargo,mode}',
        'origin',NEW.data#>>'{cargo,origin}','destination',NEW.data#>>'{cargo,destination}',
        'total',NEW.data#>'{offer,total}','currency',coalesce(NEW.data#>>'{offer,currency}',NEW.data#>>'{offer,calculation,currency}'),'transit',NEW.data#>>'{offer,transit}',
        'number',NEW.data#>>'{tracking,number}','station',event->>'station','at',event->>'at');
@@ -205,6 +207,7 @@ CREATE TABLE IF NOT EXISTS freight.email_challenges (
  issued timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0,
  window_start timestamptz NOT NULL DEFAULT now(), sends integer NOT NULL DEFAULT 1
 );
+ALTER TABLE freight.email_challenges ADD COLUMN IF NOT EXISTS site text;
 GRANT SELECT,INSERT,UPDATE,DELETE ON freight.email_challenges TO deltex_freight_app;
 CREATE TABLE IF NOT EXISTS freight.password_changes(account text PRIMARY KEY, changed timestamptz NOT NULL DEFAULT now());
 GRANT SELECT,INSERT,UPDATE ON freight.password_changes TO deltex_freight_app;

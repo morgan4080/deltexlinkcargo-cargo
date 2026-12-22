@@ -31,7 +31,7 @@ test("category, manufacturer and search narrow the same results", async ({
 }, info) => {
   await page.goto("/marketplace");
   if (info.project.name === "mobile")
-    await page.locator('[aria-controls="facets"]').click();
+    await page.getByRole("button", { name: /^Filters/ }).click();
   const filters = page.locator(".shop-filters");
   const count = page.locator(".shop-tools strong:visible");
   await expect(count).toHaveCount(1);
@@ -241,7 +241,7 @@ test("Dunelm parcel links to colour-specific quantities", async ({
   test.skip(process.env.TEST_DUNELM !== "1", "Requires Dunelm overstock");
   await page.goto("/marketplace?category=Furniture");
   if (info.project.name === "mobile")
-    await page.locator('[aria-controls="facets"]').click();
+    await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Dunelm/ }).check();
   await expect(page.locator(".furniture-card")).toHaveCount(10);
   await page.getByRole("link", { name: /Explore the parcel/ }).click();

@@ -1,4 +1,5 @@
 import "server-only";
+import { siteOrigin } from "./site";
 import { db } from "./operations";
 import { customerEmail, type CustomerMail } from "./customer-email";
 import { deliver, mailEnabled } from "./mail";
@@ -16,13 +17,15 @@ export async function dispatchBatch() {
     ).rows[0];
     if (!row) return;
     try {
+      let signupSite: string | undefined;
       if (row.payload.account) {
         const current = await db().query(
-          `SELECT 1 FROM freight.identities i LEFT JOIN freight.profiles p USING(account)
+          `SELECT p.signup_site FROM freight.identities i LEFT JOIN freight.profiles p USING(account)
            WHERE i.account=$1 AND i.email=$2 AND i.kind='authenticated'
            AND ($3 IN ('Welcome','Password changed') OR p.email_consent=i.email)`,
           [row.payload.account, row.recipient, row.kind],
         );
+        signupSite = current.rows[0]?.signup_site;
         if (!current.rowCount) {
           await db().query(
             "UPDATE freight.mail SET suppressed=true WHERE id=$1",
@@ -31,10 +34,7 @@ export async function dispatchBatch() {
           continue;
         }
       }
-      const body = customerEmail(
-        row,
-        process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
-      );
+      const body = customerEmail(row, siteOrigin(row.payload.site, signupSite));
       await deliver(
         { to: [row.recipient], ...body },
         createHash("sha256")

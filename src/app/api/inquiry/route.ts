@@ -1,3 +1,4 @@
+import { siteFromHost } from "@/lib/site";
 import { inquiry, publicConfig, sendInquiry } from "@/lib/mail";
 const attempts = new Map<string, number>();
 let expires = 0;
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail(400);
   if (!publicConfig()[parsed.data.key]) return fail(503);
   try {
-    await sendInquiry(parsed.data);
+    await sendInquiry(parsed.data, siteFromHost(request.headers.get("host")));
     return Response.json({ ok: true });
   } catch {
     return fail(502);

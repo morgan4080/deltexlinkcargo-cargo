@@ -1,4 +1,5 @@
 import "server-only";
+import { siteOrigin, type Site } from "./site";
 import nodemailer from "nodemailer";
 import { readFileSync } from "node:fs";
 import { customerEmail } from "./customer-email";
@@ -86,15 +87,14 @@ export async function deliver(
   if (!response.ok || !(await response.json()).id)
     throw Error("Mail service unavailable");
 }
-export async function sendInquiry({
-  key,
-  email,
-  body,
-}: z.infer<typeof inquiry>) {
+export async function sendInquiry(
+  { key, email, body }: z.infer<typeof inquiry>,
+  site?: Site,
+) {
   const recipient = recipients[key];
   if (!recipient || !publicConfig()[key]) throw Error("Delivery unavailable");
   const hash = createHash("sha256")
-    .update(JSON.stringify([key, email, body]))
+    .update(JSON.stringify([key, email, body, site]))
     .digest("hex");
   await deliver(
     {
@@ -110,7 +110,7 @@ export async function sendInquiry({
       to: [email],
       ...customerEmail(
         { kind: "Contact received", payload: {} },
-        env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
+        siteOrigin(site),
       ),
     },
     hash + "-receipt",

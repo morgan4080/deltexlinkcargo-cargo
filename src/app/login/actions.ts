@@ -1,6 +1,7 @@
 "use server";
 import { sessionAudit } from "@/lib/operations";
-import { cookies } from "next/headers";
+import { siteFromHost } from "@/lib/site";
+import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { authenticate, sessionName, workspace } from "@/lib/access";
 
@@ -75,7 +76,11 @@ export async function customerAccess(
     return { email: "", message: "Enter a valid email address." };
   try {
     if (!verify || data.get("resend")) {
-      const ok = await requestCode(email, purpose);
+      const ok = await requestCode(
+        email,
+        purpose,
+        siteFromHost((await headers()).get("host")),
+      );
       return {
         email,
         message: ok

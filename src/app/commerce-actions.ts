@@ -1,4 +1,6 @@
 "use server";
+import { headers } from "next/headers";
+import { siteFromHost } from "@/lib/site";
 import { SettlementError } from "@/lib/pricing-store";
 import { workspace } from "@/lib/access";
 import { CommerceError, saveCommerce } from "@/lib/commerce-store";
@@ -8,7 +10,11 @@ export async function submitCommerce(form: FormData) {
   try {
     const account = await workspace();
     if (!account) return { error: "Sign in again before saving." };
-    const message = await saveCommerce(account, form);
+    const message = await saveCommerce(
+      account,
+      form,
+      siteFromHost((await headers()).get("host")),
+    );
     for (const route of [
       "/",
       "/orders",

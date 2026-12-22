@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { siteFromHost } from "./site";
 import { mailEnabled } from "./mail";
 import "server-only";
 import { settleKes } from "./pricing-store";
@@ -31,6 +33,7 @@ export async function receive(input: z.infer<typeof requestSchema>) {
   const code = owner ? null : requestId;
   const data = {
     ...details,
+    site: siteFromHost((await headers()).get("host")),
     status: "Requested",
     history: [
       {
