@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { db, operation, type Account } from "./operations";
+import { db, operation, queueCustomer, type Account } from "./operations";
 
 export type Profile = {
   name: string;
@@ -89,6 +89,7 @@ export async function updateProfile(
         error:
           "Your account changed in another window. Reload this page before saving.",
       };
+    await queueCustomer(sql, user.accountId, "Account updated");
     return { profile: { ...p, version: result.rows[0].version as number } };
   });
 }

@@ -10,6 +10,7 @@ export async function submitCommerce(form: FormData) {
     if (!account) return { error: "Sign in again before saving." };
     const message = await saveCommerce(account, form);
     for (const route of [
+      "/",
       "/orders",
       "/marketplace",
       "/manage",

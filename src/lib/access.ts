@@ -45,5 +45,22 @@ export async function workspace(token?: string) {
   });
   if ([401, 403].includes(response.status)) return null;
   if (!response.ok) throw Error("Service unavailable");
-  return schema.parse(await response.json());
+  const account = schema.parse(await response.json());
+  if (account.role === "authenticated") {
+    const { db } = await import("./operations");
+    const iat = JSON.parse(
+      Buffer.from(jwt.split(".")[1], "base64url").toString(),
+    ).iat;
+    if (
+      !Number.isFinite(iat) ||
+      (
+        await db().query(
+          "SELECT 1 FROM freight.password_changes WHERE account=$1 AND changed>=to_timestamp($2)",
+          [account.accountId, iat],
+        )
+      ).rowCount
+    )
+      return null;
+  }
+  return account;
 }

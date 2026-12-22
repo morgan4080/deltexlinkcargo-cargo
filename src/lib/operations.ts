@@ -58,6 +58,10 @@ export async function sessionAudit(
     "INSERT INTO freight.audit(actor,role,action,entity) VALUES ($1,$2,$3,$4)",
     [account.username, role ?? "customer", action, account.accountId],
   );
+  if (account.role === "authenticated")
+    await queueCustomer(db(), account.accountId, action, {
+      at: new Date().toISOString(),
+    });
 }
 export async function auditRows(
   account: Account,
@@ -80,4 +84,20 @@ export async function auditRows(
     [filters.query, filters.role, filters.from, filters.to, filters.page * 25],
   );
   return rows.rows.map((row) => ({ ...row, at: row.at.toISOString() }));
+}
+
+export async function queueCustomer(
+  sql: PoolClient | Pool,
+  account: string,
+  kind: string,
+  payload: Record<string, unknown> = {},
+  key: string = crypto.randomUUID(),
+) {
+  await sql.query(
+    `INSERT INTO freight.mail(id,recipient,kind,payload)
+SELECT $1,i.email,$2,$3 FROM freight.identities i LEFT JOIN freight.profiles p USING(account)
+WHERE i.account=$4 AND i.kind='authenticated' AND (p.email_consent=i.email OR $2='Password changed')
+ON CONFLICT DO NOTHING`,
+    [key, kind, { ...payload, account }, account],
+  );
 }

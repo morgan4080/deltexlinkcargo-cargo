@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./operations";
 import { customerEmail, type CustomerMail } from "./customer-email";
-import { deliver } from "./mail";
+import { deliver, mailEnabled } from "./mail";
 import { createHash } from "node:crypto";
 export async function dispatchBatch() {
   // Lease a message at a time. Multiple workers may share the database.
@@ -20,7 +20,7 @@ export async function dispatchBatch() {
         const current = await db().query(
           `SELECT 1 FROM freight.identities i LEFT JOIN freight.profiles p USING(account)
            WHERE i.account=$1 AND i.email=$2 AND i.kind='authenticated'
-           AND ($3='Welcome' OR p.email_consent=i.email)`,
+           AND ($3 IN ('Welcome','Password changed') OR p.email_consent=i.email)`,
           [row.payload.account, row.recipient, row.kind],
         );
         if (!current.rowCount) {
@@ -55,8 +55,8 @@ export async function dispatchBatch() {
 }
 export function startWorker() {
   if (
-    !process.env.RESEND_API_KEY ||
-    !process.env.MAIL_FROM ||
+    !mailEnabled() ||
+    process.env.NEXT_PHASE === "phase-production-build" ||
     !process.env.FREIGHT_DATABASE_URL
   )
     return;

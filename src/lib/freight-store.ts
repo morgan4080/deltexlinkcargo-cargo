@@ -1,3 +1,4 @@
+import { mailEnabled } from "./mail";
 import "server-only";
 import { settleKes } from "./pricing-store";
 import { createHash, randomUUID } from "node:crypto";
@@ -116,7 +117,7 @@ export async function loadDesk(account: Account): Promise<Desk> {
     queues: queues
       ? {
           ...queues,
-          enabled: !!(process.env.RESEND_API_KEY && process.env.MAIL_FROM),
+          enabled: mailEnabled(),
         }
       : null,
     payments: staff

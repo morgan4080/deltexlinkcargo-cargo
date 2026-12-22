@@ -1,0 +1,284 @@
+import { test, expect } from "@playwright/test";
+
+test.skip(
+  process.env.TEST_UK_CATALOGUE !== "1",
+  "Requires the local UK catalogue import",
+);
+
+test("marketplace picks loop within the selected category", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const picks = page.getByRole("region", { name: "Marketplace picks" });
+  await picks.getByRole("button", { name: "Pets", exact: true }).click();
+  const first = picks.locator(".picks a:not([inert])").first();
+  await expect(first.locator("small")).toHaveText("Pets");
+  const initial = await first.getAttribute("href");
+  await picks.getByLabel("Previous products").click();
+  await expect(first).not.toHaveAttribute("href", initial!);
+  await picks.getByLabel("Next products").click();
+  await expect(first).toHaveAttribute("href", initial!);
+  await picks.scrollIntoViewIfNeeded();
+  await picks.getByLabel("Play products").click();
+  await expect(first).not.toHaveAttribute("href", initial!, { timeout: 7000 });
+  await picks.getByLabel("Pause products").click();
+  await first.click();
+  await expect(page).toHaveURL(/marketplace\?listing=/);
+});
+
+test("category, manufacturer and search narrow the same results", async ({
+  page,
+}, info) => {
+  await page.goto("/marketplace");
+  if (info.project.name === "mobile")
+    await page.locator('[aria-controls="facets"]').click();
+  const filters = page.locator(".shop-filters");
+  const count = page.locator(".shop-tools strong:visible");
+  await expect(count).toHaveCount(1);
+  const initial = await count.innerText();
+  await filters
+    .getByRole("checkbox", { name: /Protein\s*\d/i })
+    .first()
+    .check();
+  await filters.getByRole("checkbox", { name: /Myprotein/i }).check();
+  await expect(count).not.toHaveText(initial);
+  await expect(page.locator(".shop-grid article").first()).toContainText(
+    "Myprotein",
+  );
+  await expect(page.locator(".shop-grid article").first()).toContainText(
+    "Protein",
+  );
+  await page.getByRole("searchbox").fill("Impact Whey Isolate");
+  await expect(count).toHaveText("1 product");
+  await filters.getByText("Clear all").click();
+  await expect(count).toHaveText(initial);
+  await page.getByRole("searchbox").fill("Cordless drill");
+  await expect(count).toHaveText("0 products");
+});
+
+test("the complete furniture lot links to stock-specific, unpriced designs", async ({
+  page,
+}) => {
+  test.skip(process.env.TEST_HALIFAX !== "1", "Requires Halifax stock");
+  await page.goto("/marketplace?category=Furniture");
+  if ((page.viewportSize()?.width ?? 0) < 800)
+    await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByRole("checkbox", { name: /Unspecified/ }).check();
+  await expect(page.locator(".furniture-card")).toHaveCount(22);
+  await expect(
+    page.locator(".furniture-card").getByText("Price on request"),
+  ).toHaveCount(22);
+  const photos = page.locator(".furniture-card .furniture-cover");
+  await expect(photos).toHaveCount(22);
+  await expect(photos.first().locator("img")).toHaveCount(3);
+  const visiblePhotos = await photos.evaluateAll(async (covers) =>
+    Promise.all(
+      covers.map(async (cover) => {
+        const images = Array.from(cover.querySelectorAll("img"));
+        return (
+          images.length > 0 &&
+          (
+            await Promise.all(
+              images.map(async (img) => {
+                img.loading = "eager";
+                await img.decode();
+                return (
+                  img.naturalWidth > 0 &&
+                  img.offsetWidth > 0 &&
+                  img.offsetHeight > 0
+                );
+              }),
+            )
+          ).every(Boolean)
+        );
+      }),
+    ),
+  );
+  expect(visiblePhotos.every(Boolean)).toBe(true);
+  await page.getByRole("link", { name: /Explore the parcel/ }).click();
+  await expect(page.locator(".parcel-list a")).toHaveCount(57);
+  await page.getByLabel("Find a piece").fill("B129CT");
+  await page.locator(".parcel-list a").click();
+  await expect(page.locator(".furniture-photo img")).toHaveAttribute(
+    "src",
+    /B129CT/,
+  );
+  await expect(page.locator(".furniture-caption")).toContainText(
+    "black-painted",
+  );
+  await page.locator(".designs button").last().click();
+  await expect(page.locator(".furniture-photo img")).toHaveAttribute(
+    "src",
+    /B181/,
+  );
+  await expect(page.locator(".product-price")).toHaveText("Price on request");
+  await expect(page.locator(".furniture a.primary")).toHaveAttribute(
+    "href",
+    /B181/,
+  );
+});
+
+test("bathroom panels share a parcel and expose material variants", async ({
+  page,
+}) => {
+  test.skip(process.env.TEST_BOARDS !== "1", "Requires the board catalogue");
+  await page.goto("/marketplace?category=Bathroom%20wall%20panels");
+  await page.getByRole("button", { name: "See more products" }).click();
+  await expect(page.locator(".board-card")).toHaveCount(43);
+  expect(
+    await page.locator(".board-card").evaluateAll((cards) =>
+      Promise.all(
+        cards.map(async (card) => {
+          const img = card.querySelector("img");
+          if (!img) return false;
+          img.loading = "eager";
+          await img.decode();
+          return img.naturalWidth > 0;
+        }),
+      ),
+    ),
+  ).not.toContain(false);
+  await page.getByRole("link", { name: /Explore the parcel/ }).click();
+  await expect(page.locator(".parcel-list a")).toHaveCount(61);
+  await page.getByLabel("Find a piece").fill("20003024");
+  await page.locator(".parcel-list a").click();
+  await expect(page.locator(".board-spec")).toContainText("MDF");
+  await expect(page.locator(".furniture-caption")).toContainText(
+    "AI-generated",
+  );
+  await page.locator(".designs button").first().click();
+  await expect(page.locator(".board-spec")).toContainText("PLY");
+  await expect(page.locator(".product-price")).toHaveText("Price on request");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("tap parcel opens the selected finish and preserves pair quantities", async ({
+  page,
+}) => {
+  test.skip(process.env.TEST_TAPS !== "1", "Requires tap stock");
+  await page.goto("/marketplace?category=Kitchen%20taps");
+  await expect(page.locator(".tap-card")).toHaveCount(17);
+  await page.getByRole("link", { name: /Explore the parcel/ }).click();
+  await expect(page.locator(".parcel-list a")).toHaveCount(19);
+  await expect(page.locator(".parcel-list img")).toHaveCount(19);
+  await page.locator(".parcel-list img").evaluateAll((images) =>
+    Promise.all(
+      images.map((el) => {
+        const img = el as HTMLImageElement;
+        img.loading = "eager";
+        return img.decode();
+      }),
+    ),
+  );
+  const url = page.url();
+  await page.getByLabel("Find a piece").fill("TMX1BF");
+  await page.locator(".parcel-list a").click();
+  await expect(page.locator(".furniture-photo img")).toHaveAttribute(
+    "src",
+    /TMX1BF/,
+  );
+  await page.locator(".designs button").first().click();
+  await expect(page.locator(".furniture-photo img")).toHaveAttribute(
+    "src",
+    /TMX1CM/,
+  );
+  await expect(page.locator(".product-price")).toHaveText("Price on request");
+  await page.goto(url);
+  await expect(page.locator(".parcel-list a")).toHaveCount(19);
+  await page.getByLabel("Find a piece").fill("TAP9013");
+  await page.locator(".parcel-list a").click();
+  await expect(page.getByLabel(/Quantity in pairs/)).toHaveAttribute(
+    "max",
+    "4",
+  );
+  await expect(page.locator(".furniture a.primary")).toHaveAttribute(
+    "href",
+    /TAP9013/,
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("SIP parcel links to quantity requests and all three supplier photos", async ({
+  page,
+}) => {
+  test.skip(process.env.TEST_SIP !== "1", "Requires SIP stock");
+  await page.goto("/marketplace?category=Power%20tools");
+  await expect(page.locator(".tool-card")).toHaveCount(2);
+  await page.getByRole("link", { name: /Explore the parcel/ }).click();
+  await expect(page.locator(".product-info h1")).toContainText("Parcel of 150");
+  await page.getByRole("link", { name: /Request individual units/ }).click();
+  await expect(page.getByLabel(/Quantity ·/)).toHaveAttribute("max", "150");
+  await expect(page.locator(".product-spec")).toContainText("5,300 rpm");
+  for (const view of ["saw", "table", "bag"]) {
+    const photo = page.locator(".product-media .product-image img");
+    await expect(photo).toHaveAttribute("src", new RegExp("01513-" + view));
+    await photo.evaluate((img) => (img as HTMLImageElement).decode());
+    await page.getByRole("button", { name: "Next photo" }).click();
+  }
+  await page.getByLabel(/Quantity ·/).fill("3");
+  await expect(page.locator(".furniture a.primary")).toHaveAttribute(
+    "href",
+    /01513/,
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("Dunelm parcel links to colour-specific quantities", async ({
+  page,
+}, info) => {
+  test.skip(process.env.TEST_DUNELM !== "1", "Requires Dunelm overstock");
+  await page.goto("/marketplace?category=Furniture");
+  if (info.project.name === "mobile")
+    await page.locator('[aria-controls="facets"]').click();
+  await page.getByRole("checkbox", { name: /Dunelm/ }).check();
+  await expect(page.locator(".furniture-card")).toHaveCount(10);
+  await page.getByRole("link", { name: /Explore the parcel/ }).click();
+  await expect(page.locator(".parcel-list a")).toHaveCount(13);
+  await expect(page.locator(".product-info .tag")).toContainText("593 pieces");
+  await page.locator(".parcel-list img").evaluateAll((images) =>
+    Promise.all(
+      images.map((el) => {
+        const img = el as HTMLImageElement;
+        img.loading = "eager";
+        return img.decode();
+      }),
+    ),
+  );
+  const url = page.url();
+  await page.getByLabel("Find a piece").fill("Pink");
+  await page.locator(".parcel-list a").click();
+  await expect(page.locator(".furniture-caption")).toContainText("Olive shown");
+  await expect(page.getByLabel(/Quantity ·/)).toHaveAttribute("max", "4");
+  await expect(page.locator(".furniture a.primary")).toHaveAttribute(
+    "href",
+    /DLC-BOX-PINK/,
+  );
+  await page.goto(url);
+  await expect(page.locator(".parcel-list a")).toHaveCount(13);
+  await page.getByLabel("Find a piece").fill("30930320");
+  await page.locator(".parcel-list a").click();
+  await expect(page.getByLabel(/Quantity ·/)).toHaveAttribute("max", "138");
+  await page.getByRole("button", { name: /Terracotta/ }).click();
+  await expect(page.getByLabel(/Quantity ·/)).toHaveAttribute("max", "146");
+  await expect(page.locator(".furniture-photo img")).toHaveAttribute(
+    "src",
+    /30893334/,
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

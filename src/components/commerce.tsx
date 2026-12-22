@@ -1,6 +1,8 @@
 "use client";
 import { fxLabel, productCurrency } from "@/lib/pricing";
 import { useShipment } from "./shipment";
+import { Furniture } from "./furniture";
+import { CatalogueProduct } from "./catalogue";
 import { Listing } from "./listing";
 import { FxManager } from "./fx-manager";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -22,7 +24,11 @@ import {
   type Order,
   type Payment,
 } from "@/lib/commerce";
-import { GalleryEditor, ProductGallery } from "./product-gallery";
+import {
+  FurnitureCover,
+  GalleryEditor,
+  ProductGallery,
+} from "./product-gallery";
 import { listingPath } from "@/lib/commerce";
 import { Icon } from "./icon";
 
@@ -437,6 +443,61 @@ export function Source({ customer }: { customer: boolean }) {
     </div>
   );
 }
+function categoryOf({ data: p }: Item) {
+  return p.category || p.catalogue?.section || "Other";
+}
+function makerOf({ data: p }: Item) {
+  const maker = p.manufacturer || p.catalogue?.brand;
+  return !maker || maker === "UK range" ? "Unspecified" : maker;
+}
+function Facet({
+  label,
+  items,
+  matching,
+  field,
+  selected,
+  onChange,
+}: {
+  label: string;
+  items: Item[];
+  matching: Item[];
+  field: (row: Item) => string;
+  selected: string[];
+  onChange: (values: string[]) => void;
+}) {
+  const counts = new Map<string, number>();
+  for (const item of matching)
+    counts.set(field(item), (counts.get(field(item)) ?? 0) + 1);
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      {Array.from(new Set(items.map(field)))
+        .sort()
+        .map((k) => {
+          const checked = selected.includes(k),
+            count = counts.get(k) ?? 0;
+          return (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={!checked && !count}
+                onChange={() =>
+                  onChange(
+                    checked
+                      ? selected.filter((x) => x !== k)
+                      : [...selected, k],
+                  )
+                }
+              />
+              {k}
+              <small>{count}</small>
+            </label>
+          );
+        })}
+    </fieldset>
+  );
+}
 export function Shop({
   items,
   customer,
@@ -446,6 +507,13 @@ export function Shop({
 }) {
   const [filter, setFilter] = useState("All"),
     [query, search] = useState("");
+  const [limit, show] = useState(24);
+  const initial = useSearchParams().get("category");
+  const [sections, setSections] = useState<string[]>(
+      initial && items.some((i) => categoryOf(i) === initial) ? [initial] : [],
+    ),
+    [makers, setMakers] = useState<string[]>([]),
+    [expanded, expand] = useState(false);
   const listing = useSearchParams().get("listing");
   const { format } = useShipment();
   if (listing) {
@@ -457,18 +525,34 @@ export function Shop({
           <Link href="/marketplace">Browse products →</Link>
         </div>
       );
+    const Detail = row.data.catalogue?.stockType
+      ? Furniture
+      : row.data.catalogue
+        ? CatalogueProduct
+        : Listing;
     return (
-      <Listing
+      <Detail
         key={row.id}
         row={row}
-        others={items.filter((i) => i.id !== row.id)}
+        others={items.filter(
+          (i) =>
+            i.id !== row.id &&
+            (row.data.catalogue?.stockType
+              ? !!i.data.catalogue?.stockType &&
+                i.data.catalogue.lotId === row.data.catalogue.lotId
+              : !i.data.catalogue),
+        )}
         checkout={(fields, disabled, selection) =>
           customer ? (
             <Save
               disabled={disabled}
               action="buy"
               row={row}
-              label="Request sourcing quote"
+              label={
+                row.data.catalogue?.stockType
+                  ? "Request a price"
+                  : "Request sourcing quote"
+              }
             >
               {fields}
             </Save>
@@ -479,100 +563,273 @@ export function Shop({
       />
     );
   }
-  const list = items.filter(
-    ({ data: p }) =>
+  const matched = items.filter((row) => {
+    const p = row.data;
+    return (
       (filter === "All" || p.kind === filter) &&
       (
         (p.origin === "China" ? "China" : "UK United Kingdom") +
         " " +
         p.name +
         " " +
-        p.description
+        categoryOf(row) +
+        " " +
+        makerOf(row) +
+        " " +
+        p.description +
+        " " +
+        (p.catalogue?.variants
+          .map((v) => [v.label, v.code, v.finish, v.collection].join(" "))
+          .join(" ") ?? "")
       )
         .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+        .includes(query.trim().toLowerCase())
+    );
+  });
+  const byCategory = (i: Item) =>
+    !sections.length || sections.includes(categoryOf(i));
+  const byMaker = (i: Item) => !makers.length || makers.includes(makerOf(i));
+  const list = matched.filter(byCategory).filter(byMaker);
+  const clear = () => {
+    setSections([]);
+    setMakers([]);
+    setFilter("All");
+    search("");
+    show(24);
+  };
+  const active = sections.length + makers.length;
   return (
-    <>
-      <div className="shop-tools">
+    <div className="store-layout">
+      <aside className="shop-filters">
         <div>
-          {["All", "Single", "Pallet"].map((k) => (
-            <button
-              key={k}
-              aria-pressed={filter === k}
-              onClick={() => setFilter(k)}
-            >
-              {k === "Single"
-                ? "Single items"
-                : k === "Pallet"
-                  ? "Bulk pallets"
-                  : "All products"}
+          <strong>Filters</strong>
+          <button
+            type="button"
+            aria-controls="facets"
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            Filters {active ? "(" + active + ")" : ""} {expanded ? "−" : "+"}
+          </button>
+          <button type="button" onClick={clear}>
+            Clear all
+          </button>
+        </div>
+        <div id="facets" data-open={expanded}>
+          <Facet
+            label="Category"
+            items={items}
+            matching={matched.filter(byMaker)}
+            field={categoryOf}
+            selected={sections}
+            onChange={(v) => {
+              setSections(v);
+              show(24);
+            }}
+          />
+          <Facet
+            label="Manufacturer"
+            items={items}
+            matching={matched.filter(byCategory)}
+            field={makerOf}
+            selected={makers}
+            onChange={(v) => {
+              setMakers(v);
+              show(24);
+            }}
+          />
+        </div>
+      </aside>
+      <div className="shop-results">
+        <div className="shop-tools">
+          <strong role="status">
+            {list.length} {list.length === 1 ? "product" : "products"}
+          </strong>
+          <div>
+            {(items.some((i) => i.data.kind === "Pallet")
+              ? ["All", "Single", "Pallet"]
+              : []
+            ).map((k) => (
+              <button
+                key={k}
+                aria-pressed={filter === k}
+                onClick={() => setFilter(k)}
+              >
+                {k === "Single"
+                  ? "Single items"
+                  : k === "Pallet"
+                    ? "Bulk lots"
+                    : "All products"}
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            aria-label="Search products or origin"
+            placeholder="Search products, brands or variants"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              show(24);
+            }}
+          />
+        </div>
+        <div className="shop-grid">
+          {list.slice(0, limit).map((row) => {
+            const p = row.data;
+            if (p.catalogue?.stockType) {
+              const whole = p.catalogue.stockType === "parcel";
+              const options = p.catalogue.variants;
+              const match =
+                query.trim() &&
+                options.find(
+                  (v) => v.code.toLowerCase() === query.trim().toLowerCase(),
+                );
+              const href =
+                listingPath(row.id) +
+                (match && !whole ? "&variant=" + match.code : "");
+              return (
+                <article
+                  className={
+                    p.catalogue.lotId === "shower-boards"
+                      ? "sheet board-card"
+                      : p.catalogue.lotId === "kitchen-taps"
+                        ? "sheet tap-card"
+                        : p.catalogue.specifications
+                          ? "sheet tool-card"
+                          : "sheet furniture-card"
+                  }
+                  key={row.id}
+                >
+                  <Link href={href} prefetch={false}>
+                    <FurnitureCover
+                      product={p}
+                      code={match ? match.code : undefined}
+                    />
+                    <h2>{p.name}</h2>
+                  </Link>
+                  <p className="listing-description">{p.description}</p>
+                  <strong>Price on request</strong>
+                  <small>
+                    {!row.stock
+                      ? "Currently unavailable"
+                      : whole
+                        ? "One complete lot"
+                        : row.stock +
+                          (p.catalogue.lotId === "kitchen-taps" &&
+                          p.catalogue.brand === "Lamona"
+                            ? " pairs in stock"
+                            : " in stock")}
+                  </small>
+                  <Link href={href} prefetch={false}>
+                    {whole
+                      ? "Explore the parcel"
+                      : p.catalogue.lotId === "shower-boards"
+                        ? "View panel"
+                        : p.catalogue.lotId === "kitchen-taps"
+                          ? options.length > 1
+                            ? "Choose an option"
+                            : "View item"
+                          : options.length > 1
+                            ? "Choose a design"
+                            : p.catalogue.specifications
+                              ? "View details"
+                              : "View piece"}{" "}
+                    →
+                  </Link>
+                </article>
+              );
+            }
+            if (p.catalogue) {
+              const vs = p.catalogue.variants;
+              return (
+                <article key={row.id} className="sheet catalogue">
+                  <Link href={listingPath(row.id)} prefetch={false}>
+                    <ProductGallery product={p} />
+                    <h2>{p.name}</h2>
+                  </Link>
+                  <p className="listing-description">{p.description}</p>
+                  <strong>From {format(p.price, "KES")} / unit</strong>
+                  <small>
+                    {vs[0].retail
+                      ? "Retail · Wholesale from 51"
+                      : "Wholesale · 51 units minimum"}{" "}
+                    · Sea freight included
+                  </small>
+                  <Link prefetch={false} href={listingPath(row.id)}>
+                    {vs.length > 1
+                      ? "Explore " + vs.length + " variants"
+                      : "Details & pricing"}{" "}
+                    →
+                  </Link>
+                </article>
+              );
+            }
+            return (
+              <article key={row.id} className="sheet">
+                <ProductGallery product={p} />
+                <h2>
+                  <Link href={listingPath(row.id)}>{p.name}</Link>
+                </h2>
+                {p.description && (
+                  <p className="listing-description">{p.description}</p>
+                )}
+                <strong>
+                  {format(p.price, productCurrency(p))} /{" "}
+                  {p.kind === "Pallet" ? "pallet" : "item"}
+                </strong>
+                <Link href={listingPath(row.id)}>
+                  View details &amp; delivery →
+                </Link>
+                {!row.stock ? (
+                  <p>Sold out</p>
+                ) : !customer ? (
+                  <SignIn page={listingPath(row.id).slice(1)} />
+                ) : (
+                  <Save action="buy" row={row} label="Request sourcing quote">
+                    <div className="shop-fields">
+                      <Amount
+                        name="quantity"
+                        label={p.kind === "Pallet" ? "Pallets" : "Quantity"}
+                        value={1}
+                      />
+                      <Mode />
+                    </div>
+                    <label>
+                      Delivery town in Kenya
+                      <input
+                        name="notes"
+                        required
+                        maxLength={120}
+                        placeholder="e.g. Nairobi"
+                      />
+                    </label>
+                  </Save>
+                )}
+              </article>
+            );
+          })}
+        </div>
+        {limit < list.length && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => show(limit + 24)}
+          >
+            See more products
+          </button>
+        )}
+        {!list.length && (
+          <div className="sheet">
+            <h2>No matching listings</h2>
+            <button type="button" className="light" onClick={clear}>
+              Reset filters
             </button>
-          ))}
-        </div>
-        <input
-          type="search"
-          aria-label="Search products or origin"
-          placeholder="Search products"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
+            <Link href="/sourcing">Ask us to source an item →</Link>
+          </div>
+        )}
       </div>
-      <div className="shop-grid">
-        {list.map((row) => {
-          const p = row.data;
-          return (
-            <article key={row.id} className="sheet">
-              <ProductGallery product={p} />
-              <h2>
-                <Link href={listingPath(row.id)}>{p.name}</Link>
-              </h2>
-              {p.description && (
-                <p className="listing-description">{p.description}</p>
-              )}
-              <strong>
-                {format(p.price, productCurrency(p))} /{" "}
-                {p.kind === "Pallet" ? "pallet" : "item"}
-              </strong>
-              <Link href={listingPath(row.id)}>
-                View details &amp; delivery →
-              </Link>
-              {!row.stock ? (
-                <p>Sold out</p>
-              ) : !customer ? (
-                <SignIn page={listingPath(row.id).slice(1)} />
-              ) : (
-                <Save action="buy" row={row} label="Request sourcing quote">
-                  <div className="shop-fields">
-                    <Amount
-                      name="quantity"
-                      label={p.kind === "Pallet" ? "Pallets" : "Quantity"}
-                      value={1}
-                    />
-                    <Mode />
-                  </div>
-                  <label>
-                    Delivery town in Kenya
-                    <input
-                      name="notes"
-                      required
-                      maxLength={120}
-                      placeholder="e.g. Nairobi"
-                    />
-                  </label>
-                </Save>
-              )}
-            </article>
-          );
-        })}
-      </div>
-      {!list.length && (
-        <div className="sheet">
-          <h2>No matching listings</h2>
-          <Link href="/sourcing">Ask us to source an item →</Link>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 function ProductFields({
@@ -603,6 +860,23 @@ function ProductFields({
             <option key={o}>{o}</option>
           ))}
         </select>
+      </label>
+      <label>
+        Category
+        <input
+          name="category"
+          maxLength={60}
+          defaultValue={p?.category}
+          placeholder="e.g. Sports nutrition"
+        />
+      </label>
+      <label>
+        Manufacturer
+        <input
+          name="manufacturer"
+          maxLength={80}
+          defaultValue={p?.manufacturer}
+        />
       </label>
       <label>
         Sale unit
@@ -823,9 +1097,67 @@ export function Manage({
         <h2>Product listings</h2>
         <p>Use one unit for a single item or the number of units per pallet.</p>
         <Editor type="product" />
-        {items.map((p) => (
-          <Editor key={p.id + p.version} type="product" product={p} />
-        ))}
+        {items.map((p) =>
+          p.data.catalogue ? (
+            <details className="sheet" key={p.id + p.version}>
+              <summary>
+                {p.data.name} · {p.data.catalogue.variants.length} options ·{" "}
+                {p.active ? "Published" : "Staff only"}
+              </summary>
+              {p.data.catalogue.staffOnly ? (
+                <p>
+                  Staff reference only · Air ·{" "}
+                  {p.data.catalogue.minimum
+                    ? "Minimum " + p.data.catalogue.minimum + " tins"
+                    : "Minimum order unspecified"}
+                </p>
+              ) : (
+                <Save action="catalogue-status" row={p} label="Save visibility">
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="active"
+                      defaultChecked={p.active}
+                    />{" "}
+                    Publish listing
+                  </label>
+                </Save>
+              )}
+              {p.data.catalogue.variants.map((v) => (
+                <div key={v.code} className="source-item">
+                  <strong>{v.label}</strong>
+                  {p.data.catalogue?.stockType ? (
+                    <p>
+                      {v.code} · {v.remaining} of {v.quantity} remaining · Price
+                      on request
+                    </p>
+                  ) : v.air ? (
+                    <p>
+                      KES {v.air} per tin · KES {v.casePrice} per six tins
+                    </p>
+                  ) : (
+                    <p>
+                      KES · Sea / Air ·{" "}
+                      {v.retail && "Retail " + v.retail.join(" / ") + " · "}
+                      Wholesale {v.wholesale?.join(" / ")}
+                    </p>
+                  )}
+                  {v.source && (
+                    <a
+                      href={v.source}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Manufacturer ↗
+                    </a>
+                  )}
+                </div>
+              ))}
+            </details>
+          ) : (
+            <Editor key={p.id + p.version} type="product" product={p} />
+          ),
+        )}
       </section>
       <section>
         <h2>Payment methods</h2>
@@ -926,8 +1258,17 @@ export function Orders({
                 </strong>
                 <p>{item.details}</p>
                 {d.product ? (
-                  <Link href={listingPath(d.product.id)}>
-                    View UK listing ↗
+                  <Link
+                    href={
+                      (d.product.tier ||
+                        d.product.stockCode ||
+                        d.product.furnitureCode) &&
+                      item.url
+                        ? item.url
+                        : listingPath(d.product.id)
+                    }
+                  >
+                    View listing ↗
                   </Link>
                 ) : (
                   item.url && (
@@ -951,9 +1292,11 @@ export function Orders({
                 · {d.product.estimate.warehouse}
               </p>
             )}
-            {d.product && (
+            {d.product && d.product.subtotal !== undefined && (
               <p>
-                Goods subtotal ·{" "}
+                {d.product.tier
+                  ? "Total including freight · "
+                  : "Goods subtotal · "}
                 {d.product.kes
                   ? money(d.product.kes.goods, "KES")
                   : money(d.product.subtotal, "GBP")}

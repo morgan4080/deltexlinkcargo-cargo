@@ -7,7 +7,7 @@ import { Icon } from "./icon";
 import { StartList } from "./start-list";
 import unboxing from "../../assets/unboxing.webp";
 import shopping from "../../assets/shopping.webp";
-import market from "../../public/products/cookware.webp";
+import market from "../../assets/market.webp";
 import "./hero.css";
 
 const slides = [
@@ -41,12 +41,12 @@ const slides = [
     theme: "market",
     label: "Marketplace",
     tag: "Singles & bulk lots",
-    title: "For your home",
+    title: "For yourself",
     accent: "or your shop.",
     description:
-      "Browse individual finds and wholesale lots. Compare delivery options and see the estimated total in Kenyan shillings.",
+      "Shop nutrition, wellness and everyday essentials. Compare delivery options and see the estimated total in Kenyan shillings.",
     photo: market,
-    alt: "Cookware and matching utensils from the marketplace",
+    alt: "Sports nutrition pouch, gym towel and shaker",
     href: "/marketplace",
     action: "Browse marketplace",
   },

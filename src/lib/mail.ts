@@ -1,4 +1,7 @@
 import "server-only";
+import nodemailer from "nodemailer";
+import { readFileSync } from "node:fs";
+import { customerEmail } from "./customer-email";
 import { createHash } from "node:crypto";
 import type { ContactInfo } from "./content";
 import { z } from "zod";
@@ -10,9 +13,35 @@ export const inquiry = z
   })
   .strict();
 const env = process.env;
+export function mailEnabled() {
+  return (
+    env.MAIL_DISABLED !== "true" &&
+    !!env.MAIL_FROM &&
+    (env.SMTP_HOST
+      ? !!(env.SMTP_USER && (env.SMTP_KEY_FILE || env.SMTP_PASSWORD))
+      : !!env.RESEND_API_KEY)
+  );
+}
+export function smtpTransport() {
+  const pass = env.SMTP_KEY_FILE
+    ? readFileSync(env.SMTP_KEY_FILE, "utf8").trim()
+    : env.SMTP_PASSWORD;
+  return nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: Number(env.SMTP_PORT || 587),
+    secure: false,
+    requireTLS: true,
+    connectionTimeout: 8500,
+    greetingTimeout: 8500,
+    socketTimeout: 20000,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+    auth: { user: env.SMTP_USER, pass },
+  });
+}
 const recipients = { contact: env.CONTACT_TO };
 export function publicConfig(): ContactInfo {
-  const enabled = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
+  const enabled = mailEnabled();
   return {
     contact: enabled && !!recipients.contact,
     phone: env.PUBLIC_PHONE,
@@ -31,6 +60,18 @@ export async function deliver(
   },
   token: string,
 ) {
+  if (!mailEnabled()) throw Error("Email is disabled");
+  if (env.SMTP_HOST) {
+    const { reply_to, ...content } = message;
+    const info = await smtpTransport().sendMail({
+      ...content,
+      from: env.MAIL_FROM,
+      replyTo: reply_to || env.PUBLIC_EMAIL,
+      messageId: "<" + token + "@deltexlinkcargo.com>",
+    });
+    if (!info.accepted.length) throw Error("Email not accepted");
+    return;
+  }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(8500),
@@ -67,8 +108,10 @@ export async function sendInquiry({
   await deliver(
     {
       to: [email],
-      subject: "Deltex Link Cargo | Request received",
-      text: "Thank you for contacting Deltex Link Cargo. Our team has received your inquiry.",
+      ...customerEmail(
+        { kind: "Contact received", payload: {} },
+        env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
+      ),
     },
     hash + "-receipt",
   );

@@ -6,6 +6,44 @@ On the `deltexlinkcargo` branch, customers describe items at /sourcing, paste UK
 
 Air and sea are delivery options inside an order. Old service links redirect to sourcing. Existing shipment records remain accessible in portal history.
 
+## UK price-list catalogue
+
+Run `node scripts/import-catalogue.mjs --check` to validate the grouped data and local assets. Run `node --env-file=.env.local scripts/import-catalogue.mjs` to apply it to the local database. The transactional upsert preserves staff visibility changes. Keep the first variant code stable because it determines the listing ID. Source links and photo provenance live in `scripts/uk-catalogue.json`. Files named `art*.webp` are AI category illustrations. Product photos are references and can show different packs.
+
+Orders combine units within a single product. Pair entries are final sea and air prices in KES per selected unit. Retail covers 1–50 units and wholesale starts at 51. Myprotein has wholesale prices only. BodyFuel Lemon & Lime uses the higher pair. The duplicate chocolate chip baked cookie was merged. The explicitly vegan filled cookie remains a separate variant. Formula records remain staff-only. The sole explicit 360-tin minimum applies to the first Aptamil row.
+
+Listings request sourcing on demand. Quantity is confirmed by staff when quoting, so these records carry no warehouse stock, purchase costs or fabricated shipping measurements. No extra delivery charge or FX conversion is added to the KES catalogue amount.
+
+## Halifax furniture
+
+Run `node scripts/import-halifax.mjs --check` to verify the catalogue, then `node --env-file=.env.local scripts/import-halifax.mjs` to add missing listings locally. Importing again preserves quantities and visibility. The stock file excludes recommended retail values. The parcel and its individual designs share inventory, reserved when an offer is accepted and released on cancellation before payment review. Set TEST_UK_CATALOGUE and TEST_HALIFAX to 1 to run the marketplace browser checks against the populated local database.
+
+## Bathroom wall panels
+
+Run `node scripts/import-boards.mjs --check` to validate the schedule and images. Run `node --env-file=.env.local scripts/import-boards.mjs` to insert missing local listings without resetting stock. The complete parcel shares inventory with 42 finishes across 61 codes. Supplier reference images and AI illustrations are labelled separately. Confirm the actual finish before ordering. Set TEST_UK_CATALOGUE and TEST_BOARDS to 1 for browser tests.
+
+## Kitchen taps
+
+Run `node scripts/import-taps.mjs --check` to validate the catalogue and `node --env-file=.env.local scripts/import-taps.mjs` to insert missing listings locally. The 638 units include eight pairs and two shower arms. Set TEST_UK_CATALOGUE and TEST_TAPS to 1 for browser tests.
+
+## SIP table saws
+
+Run `node --env-file=.env.local scripts/import-sip.mjs` to add the 150-unit parcel and individual listing locally. Repeating the import preserves reservations. Set TEST_UK_CATALOGUE and TEST_SIP to 1 for browser tests.
+
+## Dunelm furniture
+
+Run `node --env-file=.env.local scripts/import-dunelm.mjs` to add the complete parcel and nine individual listings. The pink Box Chest uses a local code because the schedule repeats the olive photo and link. Set TEST_UK_CATALOGUE and TEST_DUNELM to 1 for browser tests.
+
+## Verified customer signup and transactional email
+
+Use /login?view=signup or /login?view=reset. Keep Strapi public registration disabled. Apply deploy/operations.sql before upgrading, then set the same private ACCOUNT_BRIDGE_SECRET (at least 32 random bytes) in the Next.js and CMS environments. Restart both services. Codes expire after ten minutes with five attempts and up to five sends per address per hour. Resetting a customer password revokes earlier portal sessions. Staff access stays administrator-managed.
+
+Set SMTP_HOST=smtp-relay.brevo.com, SMTP_PORT=587, SMTP_USER and either SMTP_KEY_FILE (an absolute path readable by the server) or SMTP_PASSWORD in Next.js. Use a verified MAIL_FROM, PUBLIC_EMAIL for replies and PORTAL_ORIGIN for links. CONTACT_TO receives contact enquiries. ORDER_TO receives staff action prompts and suggested responses. Leave SMTP_HOST empty to use the existing Resend integration. MAIL_DISABLED=true disables delivery. Never commit credentials.
+
+Check pending freight.mail rows before enabling delivery. Verification codes and contact receipts go directly to the provider. Welcome, password changes and opted-in account, order and shipment updates use the database queue. Delivery attempts stop after six failures. SMTP acceptance does not guarantee inbox delivery or deduplication. Run npm run verify:operations for simulated deliveries.
+
+For a deliberate production catalogue import, run the six import scripts (catalogue, halifax, boards, taps, sip and dunelm) from the deployed release under the service account with its web environment and the --production-deltexlinkcargo flag. The flag restricts imports to the deltexlinkcargo database. Importing the UK catalogue refreshes matching catalogue details and retires the four sample products. Other stock imports only add missing listings.
+
 ## Production branches
 
 Push to a site branch to validate, build and deploy that site. Pull requests and
@@ -78,7 +116,7 @@ ON CONFLICT DO NOTHING;
 
 The audit table is append-only for the application role. Administrators of the database retain database privileges. Audit filters and event dates use UTC. Changes to quote data, rates, warehouses and staff assignments write history in the same transaction. Old records are not backfilled.
 
-Newly confirmed customers receive a welcome email. Quote confirmation includes booking. Other messages cover submission, linking, offers, cancellation, decline and each freight, warehousing or customs milestone. The customer recipient is resolved from the account. Guest messages omit pricing, cargo and private claim codes. The worker runs in the persistent Next.js Node process. Configure RESEND_API_KEY, MAIL_FROM and PORTAL_ORIGIN, then restart. QUOTE_TO enables staff copies and CONTACT_TO enables commercial inquiries. Review any queued messages before enabling live delivery. Without credentials, messages stay queued. The worker retries failures up to six total attempts and uses a stable provider idempotency key. Sent means the provider accepted the message. Inspect failed records in freight.mail before retrying. Establish a retention policy for message and audit data.
+Newly confirmed customers receive a welcome email. Quote confirmation includes booking. Other messages cover submission, linking, offers, cancellation, decline and each freight, warehousing or customs milestone. The customer recipient is resolved from the account. Guest messages omit pricing, cargo and private claim codes. The worker runs in the persistent Next.js Node process. See the Brevo setup below.
 
 Run `npm run verify:operations` using local PostgreSQL administrator credentials after setup. It uses a temporary local database, simulated email delivery and the development runtime role. The checks cover RBAC, audit filters, lifecycle transitions, email rendering and retries.
 
@@ -90,7 +128,7 @@ WhatsApp, email and SMS are independent opt-ins, initially off. Changing the mob
 
 ### Link branch commerce
 
-On this branch use `npm run setup:operations` after Strapi starts. Run `npm run setup:commerce` to populate the local database from the private, ignored `.env.link-data.json`. If missing, the script uses placeholder data in `scripts/link-data.example.json`. The private file holds a warehouses array of [market, name, address, accepted modes] rows ordered Hayes, Guangzhou sea, Yiwu sea, Guangzhou air, Kenya delivery, plus a methods array with name, kind, provider, account, currency and instructions. The local script adds inactive payment examples and four sample listings without overwriting edits. Keep the private file outside source control.
+On this branch use `npm run setup:operations` after Strapi starts. Run `npm run setup:commerce` to populate the local database from the private, ignored `.env.link-data.json`. If missing, the script uses placeholder data in `scripts/link-data.example.json`. The private file holds a warehouses array of [market, name, address, accepted modes] rows ordered Hayes, Guangzhou sea, Yiwu sea, Guangzhou air, Kenya delivery, plus a methods array with name, kind, provider, account, currency and instructions. The local script adds inactive payment examples without overwriting edits. Keep the private file outside source control.
 
 Before the first production push, install the reviewed Link branch provisioning changes on the Link host using the setup script without a key argument. This applies the commerce migration and refreshes trusted SQL and the release helper. Configure production locations, rates, verified payment methods and real listings separately. Do not run the local demo script on production.
 

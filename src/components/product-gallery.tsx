@@ -5,7 +5,9 @@ import type { Product } from "@/lib/commerce";
 import { Icon } from "./icon";
 
 function photos(p?: Product) {
-  return p?.gallery ?? (p?.image ? [p.image] : []);
+  if (p?.gallery?.length) return p.gallery;
+  const cover = p?.image || p?.catalogue?.variants.find((v) => v.image)?.image;
+  return cover ? [cover] : [];
 }
 function Photo({ src, alt }: { src: string; alt: string }) {
   const [broken, setBroken] = useState(false);
@@ -20,6 +22,67 @@ function Photo({ src, alt }: { src: string; alt: string }) {
       referrerPolicy="no-referrer"
       onError={() => setBroken(true)}
     />
+  );
+}
+export function FurnitureCover({
+  product,
+  code,
+}: {
+  product: Product;
+  code?: string;
+}) {
+  const options = product.catalogue!.variants;
+  const parcel = product.catalogue!.stockType === "parcel";
+  const selected = options.find((v) => v.code === code);
+  const boards = product.catalogue!.lotId === "shower-boards";
+  const taps = product.catalogue!.lotId === "kitchen-taps";
+  const dunelm = product.catalogue!.lotId === "dunelm";
+  const curated = parcel
+    ? options.filter((v) =>
+        (dunelm
+          ? ["31033216", "30930320", "31007524"]
+          : taps
+            ? ["TIGNSLAS", "TMX1CM", "TAP3466"]
+            : boards
+              ? ["812003", "813741", "814021"]
+              : ["BCA599", "CA599", "CA631"]
+        ).includes(v.code),
+      )
+    : [];
+  const covers = selected
+    ? [selected]
+    : curated.length
+      ? curated
+      : options.filter((v) => !v.photoNote).slice(0, boards ? 1 : 3);
+  return (
+    <div
+      className="furniture-cover"
+      data-count={covers.length}
+      data-wide={covers.every((v) => /^D1/.test(v.code))}
+    >
+      {covers.map((v) => (
+        <div key={v.code}>
+          <Photo src={v.image} alt={v.label + " · " + v.code} />
+        </div>
+      ))}
+      {selected?.photoNote ? (
+        <small>Olive shown</small>
+      ) : boards ? (
+        <small>
+          {covers.some((v) => v.generated)
+            ? "AI illustration"
+            : "Reference swatch"}
+        </small>
+      ) : (
+        options.length > 3 &&
+        !selected && (
+          <small>
+            {options.length}{" "}
+            {dunelm ? "stock lines" : taps ? "stock codes" : "designs"}
+          </small>
+        )
+      )}
+    </div>
   );
 }
 export function ProductGallery({ product }: { product: Product }) {
@@ -44,9 +107,17 @@ export function ProductGallery({ product }: { product: Product }) {
         )}
         <span>
           {product.origin === "China" ? "China" : "UK"} ·{" "}
-          {product.kind === "Pallet"
-            ? product.pack + " units / pallet"
-            : "Single item"}
+          {product.catalogue?.stockType
+            ? product.catalogue.stockType === "parcel"
+              ? "Complete parcel"
+              : product.catalogue.section
+            : product.catalogue
+              ? images[index]?.includes("/art")
+                ? "Illustration"
+                : "Reference photo"
+              : product.kind === "Pallet"
+                ? product.pack + " units / pallet"
+                : "Single item"}
         </span>
         {images.length > 1 && (
           <div className="photo-switch">

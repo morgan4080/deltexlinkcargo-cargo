@@ -12,7 +12,13 @@ async function Featured() {
   await connection();
   if (!process.env.FREIGHT_DATABASE_URL) return null;
   const { rows } = await db().query(
-    "SELECT id,data->>'name' AS name,data->>'kind' AS kind,data->>'origin' AS origin,data->'price' AS price,coalesce(data#>>'{gallery,0}',data->>'image') AS photo FROM freight.products WHERE active AND stock>0 ORDER BY data->>'name' LIMIT 4",
+    `SELECT id, data->>'name' AS name, data->>'origin' AS origin,
+       data->'price' AS price, data ? 'catalogue' AS imported,
+       coalesce(data#>>'{catalogue,section}',nullif(data->>'category',''),'Other') AS category,
+       coalesce(data#>>'{gallery,0}',data->>'image') AS photo
+     FROM freight.products WHERE active AND (stock>0 OR (data ? 'catalogue' AND coalesce(data#>>'{catalogue,stockType}',data#>>'{catalogue,furniture}') IS NULL))
+       AND data->>'sample' IS DISTINCT FROM 'true'
+     ORDER BY CASE data->>'name' WHEN 'Applied Nutrition Critical Whey Protein Powder' THEN 0 WHEN 'Myprotein Impact Whey Protein' THEN 1 WHEN 'Applied Nutrition BodyFuel Electrolyte Water' THEN 2 WHEN 'Halifax & Provence · Complete furniture parcel' THEN 3 ELSE 4 END, md5(id::text)`,
   );
   return rows.length ? <Picks items={rows} /> : null;
 }

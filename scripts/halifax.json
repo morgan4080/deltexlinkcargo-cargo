@@ -1,0 +1,458 @@
+[
+  {
+    "group": "Halifax buffets and sideboards",
+    "code": "B127",
+    "label": "Halifax Classic Buffet 57″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 4
+  },
+  {
+    "group": "Halifax buffets and sideboards",
+    "code": "B190",
+    "label": "Halifax Large Buffet 5 Doors 3 Drawers 71″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 10
+  },
+  {
+    "group": "Halifax glass-door buffets",
+    "code": "B196",
+    "label": "Halifax Buffet with 4 Glass Doors 57″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax hutch bookcases",
+    "code": "BCA599",
+    "label": "Halifax Hutch Bookcase Unit 63″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 6
+  },
+  {
+    "group": "Halifax hutch bookcases",
+    "code": "BCA606",
+    "label": "Halifax Hutch Bookcase 5 Doors 3 Drawers 71″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 9
+  },
+  {
+    "group": "Halifax glass-door buffets",
+    "code": "BG127",
+    "label": "Halifax Classic Buffet with Glass Doors 57″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 1
+  },
+  {
+    "group": "Halifax glass-door buffets",
+    "code": "BG192",
+    "label": "Halifax Buffet with 4 Glass Doors 3 Drawers 57″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 1
+  },
+  {
+    "group": "Halifax bookcases and shelving",
+    "code": "CA580",
+    "label": "Halifax Bookcase with 3 Drawers 40″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 8
+  },
+  {
+    "group": "Halifax bookcases and shelving",
+    "code": "CA591",
+    "label": "Halifax Bookshelf 5 Shelves 20″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Glass display cabinets",
+    "code": "CA595",
+    "label": "Halifax Double Vitrine",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 7
+  },
+  {
+    "group": "Halifax bedside storage",
+    "code": "CA599",
+    "label": "Halifax Bedside Drawer Unit",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 6
+  },
+  {
+    "group": "Halifax bookcases and shelving",
+    "code": "CA604",
+    "label": "Halifax Bookcase with 1 Drawer 32″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 1
+  },
+  {
+    "group": "Halifax bay hutches",
+    "code": "CA612",
+    "label": "Halifax Standard Single-Bay Hutch Unit 35″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 4
+  },
+  {
+    "group": "Halifax bay hutches",
+    "code": "CA613",
+    "label": "Halifax Double-Bay Hutch Unit 65″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 10
+  },
+  {
+    "group": "Halifax console table",
+    "code": "CA633",
+    "label": "Halifax Buffet Console Table 65″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax coat racks",
+    "code": "D162",
+    "label": "Six-Hook Coat Rack",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 11
+  },
+  {
+    "group": "Halifax floating wall shelves",
+    "code": "D164",
+    "label": "Floating Wall Shelf, Medium",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax floating wall shelves",
+    "code": "D166",
+    "label": "Floating Wall Shelf, Extra Long",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 10
+  },
+  {
+    "group": "Halifax coat racks",
+    "code": "D167",
+    "label": "Two-Hook Coat Rack",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 6
+  },
+  {
+    "group": "Halifax bed step",
+    "code": "S001",
+    "label": "Halifax White Bed Step",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 10
+  },
+  {
+    "group": "Hall trees and entryway benches",
+    "code": "CA605",
+    "label": "Provence Hall Tree",
+    "collection": "Provence",
+    "finish": "Satin white",
+    "quantity": 8
+  },
+  {
+    "group": "Halifax chests of drawers",
+    "code": "CA616",
+    "label": "Halifax White Chest of Drawers",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax media consoles",
+    "code": "CA631",
+    "label": "Halifax Media Console 4 Drawers 71″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax coat racks",
+    "code": "D160",
+    "label": "Four-Hook Coat Rack",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 5
+  },
+  {
+    "group": "Halifax coat racks",
+    "code": "D161",
+    "label": "Eight-Hook Coat Rack",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 17
+  },
+  {
+    "group": "Halifax Provincial coat racks",
+    "code": "D168",
+    "label": "Hook Coat Rack 70 cm",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 5
+  },
+  {
+    "group": "Halifax Provincial coat racks",
+    "code": "D169",
+    "label": "Hook Coat Rack 100 cm",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 5
+  },
+  {
+    "group": "Halifax Provincial coat racks",
+    "code": "D170",
+    "label": "Hook Coat Rack 130 cm",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 5
+  },
+  {
+    "group": "Halifax bedside storage",
+    "code": "T757",
+    "label": "Halifax Bedside Table with Dividers",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 4
+  },
+  {
+    "group": "Halifax and Provence dining tables",
+    "code": "T759-160",
+    "label": "Halifax Dining Table",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax and Provence dining tables",
+    "code": "T759-200",
+    "label": "Halifax Dining Table",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax bedside storage",
+    "code": "T764",
+    "label": "Halifax Bedside Table with Shelves",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 9
+  },
+  {
+    "group": "Halifax basket buffets",
+    "code": "B129CT",
+    "label": "Halifax Contrast Buffet with 2 Baskets 49″",
+    "collection": "Halifax Contrast",
+    "finish": "Satin white with a black-painted wooden top",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax media consoles",
+    "code": "CA592-180CT",
+    "label": "Halifax Contrast Media Console Large 71″",
+    "collection": "Halifax Contrast",
+    "finish": "Satin white with a black-painted wooden top",
+    "quantity": 1
+  },
+  {
+    "group": "Halifax basket storage units",
+    "code": "CA589L",
+    "label": "Halifax Grand Storage Unit with Basket Set",
+    "collection": "Halifax Grand",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax bedside storage",
+    "code": "CA599L",
+    "label": "Halifax Grand Bedside Drawer Unit",
+    "collection": "Halifax Grand",
+    "finish": "Satin white",
+    "quantity": 1
+  },
+  {
+    "group": "Halifax and Provence dining tables",
+    "code": "T784",
+    "label": "Provence Dining Table",
+    "collection": "Provence",
+    "finish": "Satin white",
+    "quantity": 5
+  },
+  {
+    "group": "Halifax basket buffets",
+    "code": "B129",
+    "label": "Halifax Buffet with 2 Baskets 49″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax buffets and sideboards",
+    "code": "B130",
+    "label": "Halifax Buffet with Sliding Doors 49″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax basket buffets",
+    "code": "B131",
+    "label": "Halifax Dining Buffet with Basket Set 49″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax buffets and sideboards",
+    "code": "B180",
+    "label": "Halifax Small Buffet 35″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax basket buffets",
+    "code": "B181",
+    "label": "Halifax Small Buffet with Basket Set 35″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax storage chest",
+    "code": "BB002",
+    "label": "Halifax Storage Chest 53″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 7
+  },
+  {
+    "group": "Halifax basket storage units",
+    "code": "CA583",
+    "label": "Halifax Storage Tower with Basket Set",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax bedside storage",
+    "code": "CA585",
+    "label": "Halifax Bedside Storage Unit with Basket",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax basket storage units",
+    "code": "CA589",
+    "label": "Halifax Storage Tower with Basket Set",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax media consoles",
+    "code": "CA592-180",
+    "label": "Halifax Media Console Large 71″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Hall trees and entryway benches",
+    "code": "CA593",
+    "label": "Halifax Entryway Coat Rack & Bench Unit",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax chests of drawers",
+    "code": "CA600",
+    "label": "Halifax White Tallboy Chest of Drawers",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 2
+  },
+  {
+    "group": "Halifax room divider",
+    "code": "CA603",
+    "label": "Halifax White Room Divider with Baskets",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 4
+  },
+  {
+    "group": "Halifax bay hutches",
+    "code": "CA614",
+    "label": "Halifax Triple-Bay Hutch Unit 95″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 8
+  },
+  {
+    "group": "Halifax buffets and sideboards",
+    "code": "B194",
+    "label": "Halifax Large Buffet 4 Doors 4 Drawers 79″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 5
+  },
+  {
+    "group": "Halifax glass-display hutches",
+    "code": "BCA594",
+    "label": "Halifax Glass-Display Hutch Unit 57″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 9
+  },
+  {
+    "group": "Halifax glass-display hutches",
+    "code": "BCA610",
+    "label": "Halifax Large Buffet Hutch Unit with 4 Glass Doors 79″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 4
+  },
+  {
+    "group": "Halifax glass-display hutches",
+    "code": "BCA612",
+    "label": "Halifax Hutch Unit with 4 Glass Doors 57″",
+    "collection": "Halifax",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Halifax bedside storage",
+    "code": "T764L",
+    "label": "Halifax Grand Bedside Table with Shelves",
+    "collection": "Halifax Grand",
+    "finish": "Satin white",
+    "quantity": 3
+  },
+  {
+    "group": "Glass display cabinets",
+    "code": "CA606",
+    "label": "Provence Glass Cabinet",
+    "collection": "Provence",
+    "finish": "Satin white",
+    "quantity": 3
+  }
+]

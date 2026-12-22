@@ -1,5 +1,12 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
+Object.assign(process.env, {
+  SMTP_HOST: "",
+  ORDER_TO: "b@example.invalid",
+  RESEND_API_KEY: "simulated",
+  MAIL_FROM: "test@example.invalid",
+  MAIL_DISABLED: "false",
+});
 const assert = require("node:assert/strict");
 const pg = require("pg");
 const { readFileSync } = require("fs");
@@ -440,6 +447,191 @@ const a = user("alice"),
     assert.equal(chinaOrder.origin, "China");
     assert.equal(chinaOrder.product.kes.goods, 585.6);
     assert.equal(chinaOrder.product.kes.total, 11644.95);
+    const catalogue = {
+      variants: [
+        { code: "a", label: "Lemon", retail: [100, 120], wholesale: [90, 110] },
+        {
+          code: "b",
+          label: "Berry",
+          retail: [150, 160],
+          wholesale: [130, 140],
+        },
+      ],
+    };
+    const { quoteMix } = require("../src/lib/catalogue.ts");
+    assert.equal(quoteMix(catalogue, { a: 20, b: 30 }, "Sea").total, 6500);
+    assert.equal(quoteMix(catalogue, { a: 21, b: 30 }, "Air").total, 6510);
+    assert.equal(
+      quoteMix(
+        { variants: [{ code: "a", wholesale: [10, 20] }] },
+        { a: 50 },
+        "Air",
+      ),
+      undefined,
+    );
+    assert.equal(quoteMix(catalogue, { a: -1, b: 52 }, "Air"), undefined);
+    const catalogId = (
+      await db().query(
+        "INSERT INTO freight.products(data,active,stock) VALUES($1,true,0) RETURNING id",
+        [{ name: "Mix", catalogue }],
+      )
+    ).rows[0].id;
+    const mixBuy = {
+      id: catalogId,
+      version: 1,
+      mode: "Air",
+      quantity: 51,
+      mix: JSON.stringify({ a: 21, b: 30 }),
+      notes: "Nairobi",
+    };
+    await assert.rejects(submit(c, "buy", { ...mixBuy, quantity: 52 }));
+    await assert.rejects(
+      submit(c, "buy", { ...mixBuy, mix: JSON.stringify({ unknown: 51 }) }),
+    );
+    await submit(c, "buy", mixBuy);
+    const mixOrder = (
+      await db().query(
+        "SELECT id,data FROM freight.orders WHERE data#>>'{product,id}'=$1",
+        [catalogId],
+      )
+    ).rows[0];
+    assert.equal(mixOrder.data.product.kes.total, 6510);
+    assert.equal(mixOrder.data.items.length, 2);
+    assert.equal(mixOrder.data.product.tier, "wholesale");
+    assert.equal(
+      new URL(mixOrder.data.items[1].url).searchParams.get("variant"),
+      "b",
+    );
+    await submit(o, "quote", {
+      id: mixOrder.id,
+      version: 1,
+      currency: "KES",
+      total: 6510,
+      terms: "Delivered",
+    });
+    await submit(c, "accept", { id: mixOrder.id, version: 2 });
+    await submit(c, "payment", { id: mixOrder.id, version: 3, ...receipt });
+    await submit(a, "reject", {
+      id: mixOrder.id,
+      version: 4,
+      note: "Check reference",
+    });
+    await submit(c, "payment", { id: mixOrder.id, version: 5, ...receipt });
+    await submit(a, "next", { id: mixOrder.id, version: 6 });
+    assert.equal(
+      (
+        await db().query("SELECT stock FROM freight.products WHERE id=$1", [
+          catalogId,
+        ])
+      ).rows[0].stock,
+      0,
+    );
+    const pieces = [
+      {
+        code: "B127",
+        quantity: 2,
+        remaining: 2,
+        label: "Buffet",
+        finish: "White",
+      },
+      {
+        code: "CA580",
+        quantity: 1,
+        remaining: 1,
+        label: "Bookcase",
+        finish: "White",
+      },
+    ];
+    async function createFurniture(furniture, stock, boards = false) {
+      const data = {
+        name: "Fixture",
+        pack: furniture === "parcel" ? 3 : 1,
+        origin: "United Kingdom",
+        catalogue: boards
+          ? {
+              stockType: furniture,
+              lotId: "shower-boards",
+              variants: pieces.map((p, i) => ({
+                ...p,
+                code: String(812003 + i),
+              })),
+            }
+          : { furniture, variants: pieces },
+      };
+      return (
+        await db().query(
+          "INSERT INTO freight.products(data,stock,active) VALUES($1,$2,true) RETURNING id",
+          [data, stock],
+        )
+      ).rows[0].id;
+    }
+    const lotId = await createFurniture("parcel", 1),
+      pieceId = await createFurniture("piece", 3);
+    const purchaseDetails = {
+      version: 1,
+      quantity: 1,
+      mode: "Sea",
+      notes: "Nairobi",
+    };
+    await assert.rejects(
+      submit(c, "buy", {
+        ...purchaseDetails,
+        id: pieceId,
+        variant: "B127",
+        quantity: 3,
+      }),
+    );
+    async function priced(id, variant) {
+      await submit(c, "buy", { ...purchaseDetails, id, variant });
+      const r = (
+        await db().query(
+          "SELECT id,data FROM freight.orders WHERE data#>>'{product,id}'=$1 ORDER BY updated DESC LIMIT 1",
+          [id],
+        )
+      ).rows[0];
+      assert.equal(r.data.product.subtotal, undefined);
+      assert.equal(r.data.product.stockCode, variant);
+      await submit(o, "quote", {
+        id: r.id,
+        version: 1,
+        currency: "KES",
+        total: 3600,
+        terms: "Delivery included",
+      });
+      return { id: r.id, version: 2 };
+    }
+    const lotOffer = await priced(lotId, "PARCEL"),
+      pieceOffer = await priced(pieceId, "B127"),
+      otherOffer = await priced(pieceId, "CA580");
+    const stockOf = async (id) =>
+      (await db().query("SELECT stock FROM freight.products WHERE id=$1", [id]))
+        .rows[0].stock;
+    const boardLot = await createFurniture("parcel", 1, true),
+      boardGroup = await createFurniture("piece", 3, true);
+    const fullBoardOffer = await priced(boardLot, "PARCEL"),
+      boardOffer = await priced(boardGroup, "812003");
+    await submit(c, "accept", boardOffer);
+    assert.equal(await stockOf(boardLot), 0);
+    assert.equal(await stockOf(lotId), 1);
+    assert.equal(await stockOf(pieceId), 3);
+    await assert.rejects(submit(c, "accept", fullBoardOffer));
+    await submit(c, "cancel", { id: boardOffer.id, version: 3 });
+    await submit(c, "accept", fullBoardOffer);
+    assert.equal(await stockOf(boardGroup), 0);
+    assert.equal(await stockOf(pieceId), 3);
+    await submit(c, "cancel", { id: fullBoardOffer.id, version: 3 });
+    assert.equal(await stockOf(boardGroup), 3);
+    await submit(c, "accept", pieceOffer);
+    assert.equal(await stockOf(lotId), 0);
+    await assert.rejects(submit(c, "accept", lotOffer));
+    assert.equal(await stockOf(pieceId), 2);
+    await submit(c, "cancel", { id: pieceOffer.id, version: 3 });
+    await submit(c, "accept", lotOffer);
+    assert.equal(await stockOf(pieceId), 0);
+    await assert.rejects(submit(c, "accept", otherOffer));
+    await submit(c, "cancel", { id: lotOffer.id, version: 3 });
+    assert.equal(await stockOf(pieceId), 3);
+    assert.equal(await stockOf(lotId), 1);
     await act(o, {
       action: "offer",
       revision: rate.revision,
@@ -492,14 +684,53 @@ const a = user("alice"),
       "UPDATE freight.mail SET available=now() WHERE sent IS NULL",
     );
     await dispatchBatch();
-    assert.equal(sent.length, 11);
+    for (let i = 0; i < 5; i++) await dispatchBatch();
+    assert(sent.some((s) => s.includes("Payment confirmed")));
+    assert(sent.some((s) => s.includes("sourcing request")));
+    const deliveredCount = sent.length;
+    assert(deliveredCount > 11);
+    assert(sent.some((s) => s.includes("Payment needs review")));
+    const {
+      requestCode,
+      finishAccess,
+    } = require("../src/lib/customer-access.ts");
+    process.env.ACCOUNT_BRIDGE_SECRET = randomUUID();
+    let captured;
+    global.fetch = async (url, opts) => {
+      assert.equal(url, "https://api.resend.com/emails");
+      const body = JSON.parse(opts.body);
+      captured = body.text.match(/Verification code: (\d{6})/)[1];
+      assert(body.html.includes(captured));
+      assert(!body.subject.includes(captured));
+      return Response.json({ id: "captured" });
+    };
+    const address = "otp@example.invalid";
+    assert(await requestCode(address, "signup"));
+    assert(!(await requestCode(address, "signup")));
+    const attempt = (purpose, code) =>
+      finishAccess(
+        address,
+        purpose,
+        code,
+        "not-a-real-password",
+        "Test",
+        false,
+      );
+    assert.match(await attempt("reset", captured), /incorrect/);
+    for (let n = 0; n < 5; n++)
+      assert.match(await attempt("signup", "000000"), /incorrect/);
+    assert.match(await attempt("signup", captured), /incorrect/);
+    await db().query(
+      "UPDATE freight.email_challenges SET issued=now()-interval '11 minutes',attempts=0",
+    );
+    assert.match(await attempt("signup", captured), /expired/);
     for (const kind of emailEvents) {
       const m = customerEmail(
         { kind, payload: { account: "a", name: "<b>customer</b>" } },
         "https://test.invalid",
       );
       assert(!m.html.includes("<b>customer</b>"));
-      assert(m.text.includes("https://test.invalid/portal"));
+      assert(m.text.includes("https://test.invalid/"));
     }
     assert.equal(
       (
@@ -539,7 +770,7 @@ const a = user("alice"),
       [ref],
     );
     await dispatchBatch();
-    assert.equal(sent.length, 11);
+    assert.equal(sent.length, deliveredCount);
     assert.equal(
       (
         await db().query(

@@ -41,7 +41,7 @@ export async function signIn(_: string, data: FormData) {
     staff
       ? "/staff"
       : ["orders", "marketplace", "sourcing"].includes(next) ||
-          /^marketplace\?listing=[a-f0-9-]{36}(&qty=\d{1,5}&mode=(Air|Sea))?$/.test(
+          /^marketplace\?listing=[a-f0-9-]{36}(&qty=\d{1,5}&mode=(Air|Sea)(&variant=[A-Z0-9-]{1,25})?|&mode=(Air|Sea)&mix=[0-9,:-]{1,1500})?$/.test(
             next,
           )
         ? "/" + next
@@ -53,4 +53,64 @@ export async function signOut() {
   if (account) await sessionAudit(account, "Sign out").catch(() => undefined);
   (await cookies()).delete(sessionName);
   redirect("/");
+}
+
+import { requestCode, finishAccess } from "@/lib/customer-access";
+import { z } from "zod";
+export async function customerAccess(
+  _: { email: string; message: string },
+  data: FormData,
+) {
+  const email = String(data.get("email") || "")
+    .trim()
+    .toLowerCase();
+  const purpose = data.get("purpose") === "reset" ? "reset" : "signup";
+  const next = String(data.get("next") || "").slice(0, 1800);
+  const verify = data.get("stage") === "verify";
+  const failure = (message: string) => ({
+    email: verify ? email : "",
+    message,
+  });
+  if (!z.email().max(254).safeParse(email).success)
+    return { email: "", message: "Enter a valid email address." };
+  try {
+    if (!verify || data.get("resend")) {
+      const ok = await requestCode(email, purpose);
+      return {
+        email,
+        message: ok
+          ? "Check your inbox for a six-digit code. It expires in 10 minutes."
+          : "Please wait a minute before requesting another code. You can request up to five per hour.",
+      };
+    }
+    const code = String(data.get("code") || "").trim(),
+      password = String(data.get("password") || ""),
+      name = String(data.get("name") || "").trim();
+    if (!/^\d{6}$/.test(code))
+      return failure("Enter the six digits from your email.");
+    if (purpose === "signup" && (!name || name.length > 100))
+      return failure("Enter your name.");
+    if (
+      password.length < 12 ||
+      Buffer.byteLength(password) > 72 ||
+      password.includes("\0")
+    )
+      return failure("Use at least 12 characters and at most 72 bytes.");
+    if (password !== data.get("confirm"))
+      return failure("The passwords did not match. Try again.");
+    const error = await finishAccess(
+      email,
+      purpose,
+      code,
+      password,
+      name,
+      data.get("updates") === "on",
+    );
+    if (error) return failure(error);
+  } catch {
+    return failure(
+      "We couldn’t complete that step. Please try again or contact info@deltexlinkcargo.com.",
+    );
+  }
+  redirect("/login?" + new URLSearchParams({ done: purpose, next }));
 }

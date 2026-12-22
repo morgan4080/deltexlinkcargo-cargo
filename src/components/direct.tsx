@@ -14,8 +14,16 @@ export function Direct({ config: c }: { config: ContactInfo }) {
 const offices = [
   {
     name: "UK Office",
-    address: "Unit Z01 Canal Yard 8A, Hayes Road",
-    phone: "+44 7756 142 485",
+    address: (
+      <>
+        Deltex Cargo (Air/Sea) – [Your name]
+        <br />
+        JS Windows, Betam Road
+        <br />
+        Hayes UB3 1SR
+      </>
+    ),
+    phone: "+44 7756 142485",
   },
   {
     name: "China – Guangzhou",

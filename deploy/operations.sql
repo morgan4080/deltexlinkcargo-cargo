@@ -113,7 +113,7 @@ BEGIN
    title:='Account preferences saved'; target:=NEW.account;
    changes:=jsonb_build_object('email',NEW.email_consent IS NOT NULL,'whatsapp',NEW.whatsapp,
       'sms',NEW.sms,'version',NEW.version,'phoneChanged',coalesce(OLD.phone,'')<>NEW.phone);
-   UPDATE freight.mail SET suppressed=true WHERE sent IS NULL AND NOT suppressed AND kind<>'Welcome'
+   UPDATE freight.mail SET suppressed=true WHERE sent IS NULL AND NOT suppressed AND kind NOT IN ('Welcome','Password changed')
      AND payload->>'account'=NEW.account AND recipient IS DISTINCT FROM NEW.email_consent;
  ELSIF TG_TABLE_NAME='staff_access' THEN
    title:='Staff access changed'; target:=NEW.account;
@@ -198,3 +198,13 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS fx_change ON freight.fx;
 CREATE TRIGGER fx_change AFTER INSERT OR UPDATE OR DELETE ON freight.fx FOR EACH ROW EXECUTE FUNCTION freight.fx_change();
+
+-- Verification codes are stored as keyed digests, never in the mail queue.
+CREATE TABLE IF NOT EXISTS freight.email_challenges (
+ email text PRIMARY KEY, purpose text NOT NULL, digest text NOT NULL,
+ issued timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0,
+ window_start timestamptz NOT NULL DEFAULT now(), sends integer NOT NULL DEFAULT 1
+);
+GRANT SELECT,INSERT,UPDATE,DELETE ON freight.email_challenges TO deltex_freight_app;
+CREATE TABLE IF NOT EXISTS freight.password_changes(account text PRIMARY KEY, changed timestamptz NOT NULL DEFAULT now());
+GRANT SELECT,INSERT,UPDATE ON freight.password_changes TO deltex_freight_app;

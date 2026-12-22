@@ -1,4 +1,61 @@
+const { timingSafeEqual, randomUUID } = require("node:crypto");
 module.exports = {
+  async customerAccess(ctx) {
+    const secret = process.env.ACCOUNT_BRIDGE_SECRET;
+    const token = Buffer.from(ctx.get("x-deltex-bridge"));
+    if (
+      !secret ||
+      secret.length < 32 ||
+      token.length !== Buffer.byteLength(secret) ||
+      !timingSafeEqual(token, Buffer.from(secret))
+    )
+      return ctx.forbidden();
+    const { email, password, purpose } = ctx.request.body || {};
+    if (
+      typeof email !== "string" ||
+      !email.includes("@") ||
+      typeof password !== "string" ||
+      password.length < 12 ||
+      Buffer.byteLength(password) > 72 ||
+      !["signup", "reset"].includes(purpose)
+    )
+      return ctx.badRequest();
+    const service = strapi.plugin("users-permissions").service("user");
+    const existing = await strapi.db
+      .query("plugin::users-permissions.user")
+      .findOne({ where: { email: { $eqi: email } }, populate: { role: true } });
+    let user;
+    if (purpose === "signup") {
+      if (existing) return ctx.conflict("Already registered");
+      const role = await strapi.db
+        .query("plugin::users-permissions.role")
+        .findOne({ where: { type: "authenticated" } });
+      user = await service.add({
+        email,
+        username: "customer-" + randomUUID(),
+        password,
+        provider: "local",
+        confirmed: true,
+        blocked: false,
+        role: role.id,
+      });
+    } else {
+      if (
+        !existing ||
+        existing.blocked ||
+        !existing.confirmed ||
+        existing.provider !== "local" ||
+        existing.role?.type !== "authenticated"
+      )
+        return ctx.forbidden();
+      user = await service.edit(existing.id, {
+        password,
+        resetPasswordToken: null,
+      });
+    }
+    ctx.set("Cache-Control", "no-store");
+    ctx.body = { account: user.documentId };
+  },
   async workspace(ctx) {
     const id = ctx.state.user?.id;
     if (!id) return ctx.unauthorized();

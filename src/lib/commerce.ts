@@ -21,6 +21,8 @@ export const productSchema = z
   .object({
     name: label,
     origin: z.enum(origins).default("United Kingdom"),
+    category: z.string().trim().max(60).optional(),
+    manufacturer: z.string().trim().max(80).optional(),
     kind: z.enum(["Single", "Pallet"]),
     price: amount,
     purchasePrice: amount,
@@ -79,6 +81,7 @@ export type Product = Omit<
   "origin" | "purchasePrice" | "purchaseBasis" | "gallery"
 > & {
   origin?: (typeof origins)[number];
+  catalogue?: import("./catalogue").Catalogue;
   sample?: boolean;
   image?: string;
   gallery?: string[];
@@ -108,11 +111,15 @@ export const steps = [
 export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
   budget?: number | "";
   product?: {
+    stockCode?: string;
+    lotId?: string;
+    furnitureCode?: string;
+    tier?: "retail" | "wholesale";
     estimate?: import("./pricing").Lane & { shipping: number; total?: number };
     id: string;
     pack: number;
     quantity: number;
-    subtotal: number;
+    subtotal?: number;
     kes?: import("./pricing").Settlement & {
       goods: number;
       deliveryFx?: import("./pricing").Settlement["fx"];

@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: {
     command: "npm run start -- -H 127.0.0.1 -p 3100",
     url: baseURL,
-    env: { RESEND_API_KEY: "" },
+    env: { RESEND_API_KEY: "", MAIL_DISABLED: "true" },
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 960 } } },

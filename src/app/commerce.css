@@ -416,6 +416,7 @@
   width: 44px;
   height: 44px;
 }
+.commerce .product-media .photo-switch svg,
 .commerce .shop-grid .photo-switch svg {
   width: 18px;
   height: 18px;
@@ -759,7 +760,7 @@
 }
 
 .commerce[data-tone="market"] {
-  --banner: url("/products/cookware.webp");
+  --banner: url("../../assets/market.webp");
 }
 .commerce[data-tone="source"] {
   --banner: url("../../assets/unboxing.webp");
@@ -899,4 +900,472 @@
 }
 .commerce .order-list details {
   scroll-margin-top: calc(var(--bar-height) + 16px);
+}
+
+.store-layout {
+  display: grid;
+  grid-template-columns: clamp(215px, 20vw, 268px) minmax(0, 1fr);
+  gap: clamp(18px, 2.4vw, 38px);
+  align-items: start;
+}
+.shop-filters {
+  background: white;
+  border: 1px solid #e1e2ed;
+  border-radius: 22px;
+  padding: 20px;
+  position: sticky;
+  top: 100px;
+  max-height: calc(100dvh - 116px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.shop-filters > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.shop-filters strong,
+.shop-tools strong {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+.commerce .shop-filters button {
+  background: none;
+  padding: 6px 0;
+  color: var(--scarlet-dark);
+  font-size: 14px;
+  font-weight: 600;
+}
+.shop-filters button[aria-controls] {
+  display: none;
+}
+.commerce .shop-filters fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.shop-filters legend {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  width: 100%;
+  padding: 17px 0 8px;
+  margin-top: 15px;
+  border-top: 1px solid #ebebf0;
+}
+.commerce .shop-filters label {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  align-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 35px;
+  color: var(--ink);
+}
+.commerce .shop-filters input[type="checkbox"] {
+  appearance: auto;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--scarlet-dark);
+  flex: none;
+}
+.shop-filters small {
+  margin-left: auto;
+  color: #686980;
+}
+.shop-filters label:has(:checked) {
+  color: var(--scarlet-dark);
+  font-weight: 650;
+}
+.shop-filters label:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.store-layout .shop-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.store-layout .shop-grid > .sheet {
+  padding: 17px;
+}
+.store-layout .shop-grid h2 {
+  font-size: clamp(18px, 1.45vw, 22px);
+}
+.store-layout .shop-grid .product-image img {
+  padding: 37px 10px 10px;
+}
+.store-layout .shop-grid .product-image span {
+  font-size: 11px;
+  top: 5px;
+  left: 5px;
+}
+@media (max-width: 1150px) {
+  .store-layout .shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 830px) {
+  .store-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shop-filters {
+    position: static;
+    padding: 10px 18px;
+    max-height: none;
+  }
+  .shop-filters button[aria-controls] {
+    display: block;
+    color: var(--ink);
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .shop-filters strong,
+  #facets[data-open="false"] {
+    display: none;
+  }
+  .shop-filters label {
+    min-height: 42px;
+  }
+}
+@media (max-width: 550px) {
+  .store-layout .shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .commerce .store-layout .shop-tools input {
+    max-width: 100%;
+  }
+}
+
+.commerce .catalogue .product-image {
+  background: white;
+  border: 1px solid #eaeaf2;
+}
+.commerce .catalogue .product-image img {
+  object-fit: contain;
+  padding: 24px;
+}
+.commerce
+  .shop-grid
+  article:is(.catalogue, .furniture-card, .tool-card, .tap-card, .board-card)
+  > a:first-child {
+  margin: 0;
+  display: block;
+  color: var(--ink);
+}
+.commerce .catalogue h2 {
+  margin-top: 16px;
+}
+.commerce .catalogue small {
+  display: block;
+  color: #555770;
+  line-height: 1.5;
+}
+.commerce .catalogue .mix-options label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 10px;
+  padding-block: 14px;
+  border-bottom: 1px solid #dedee8;
+}
+.commerce .catalogue .delivery-options label {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+.commerce .catalogue .delivery-options label:has(:checked) {
+  background: #fff5ec;
+  border-color: #be502c;
+}
+.commerce .catalogue .delivery-options input {
+  width: 18px;
+  height: 18px;
+  accent-color: #bf281c;
+}
+.commerce .catalogue .product-layout > * {
+  min-width: 0;
+}
+.commerce .catalogue select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.commerce .catalogue .product-spec a {
+  color: #9c241b;
+  text-decoration: underline;
+}
+.commerce .catalogue .product-info form {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .commerce .catalogue .product-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .commerce .catalogue .product-layout > * {
+    width: 100%;
+  }
+  .commerce .catalogue .product-image {
+    aspect-ratio: 1.6;
+  }
+  .commerce .catalogue .product-price {
+    font-size: 25px;
+  }
+}
+
+.commerce .catalogue .listing-gallery,
+.commerce .catalogue .product-image {
+  width: 100%;
+}
+.commerce .catalogue .product-info > .light {
+  color: #a32319;
+  margin-block: 12px;
+  font-weight: 600;
+}
+
+.commerce .listing-gallery,
+.commerce .product-image {
+  width: 100%;
+}
+.furniture-cover {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1.2;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  border-radius: 14px;
+  overflow: hidden;
+  background: white;
+}
+.furniture-cover[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.furniture-cover[data-count="3"] {
+  grid-template-columns: 1.55fr 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.furniture-cover[data-count="3"] > div:first-child {
+  grid-row: span 2;
+}
+.furniture-cover > div {
+  position: relative;
+  overflow: hidden;
+  background: #f7f6f3;
+}
+.furniture-cover img {
+  object-fit: cover;
+}
+.furniture-cover > small {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: #12152de6;
+  color: white;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .furniture-cover img {
+    transition: transform 0.4s;
+  }
+  .furniture-card a:hover img {
+    transform: scale(1.04);
+  }
+}
+
+.furniture-cover[data-count="1"] img,
+.furniture-cover[data-count="2"] img {
+  object-fit: contain;
+}
+.furniture-cover[data-wide="true"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.furniture-cover[data-wide="true"][data-count="1"] {
+  grid-template-rows: 1fr;
+}
+.furniture-cover[data-wide="true"][data-count="3"] {
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.furniture-cover[data-wide="true"] > div:first-child {
+  grid-row: auto;
+}
+.furniture-cover[data-wide="true"] img {
+  object-fit: cover;
+}
+.commerce
+  .shop-grid
+  :is(.furniture-card, .tool-card, .tap-card, .board-card)
+  h2 {
+  margin-top: 16px;
+}
+.furniture .product-layout > * {
+  min-width: 0;
+}
+.furniture .product-media {
+  display: block;
+  position: sticky;
+  top: 100px;
+}
+.furniture-photo {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 24px;
+  background: white;
+  overflow: hidden;
+  max-height: 68vh;
+}
+.furniture-photo img {
+  object-fit: contain;
+}
+.furniture-caption {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  color: var(--muted);
+}
+.furniture-caption strong {
+  color: var(--ink);
+}
+.furniture .product-info h1 {
+  font-size: clamp(2rem, 3.3vw, 3.7rem);
+}
+.furniture .product-info .product-price {
+  font-size: 24px;
+}
+.furniture .product-info form {
+  display: grid;
+  gap: 16px;
+}
+.furniture .designs {
+  border: 0;
+  padding: 0;
+  margin: 8px 0;
+  min-width: 0;
+}
+.furniture .designs legend {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.commerce .designs button {
+  background: white;
+  display: inline-grid;
+  justify-items: center;
+  padding: 6px;
+  gap: 4px;
+  border-radius: 12px;
+  border: 1px solid #d7d7e3;
+  margin: 0 7px 8px 0;
+  font-size: 12px;
+  color: var(--ink);
+}
+.commerce .designs button[aria-pressed="true"] {
+  border-color: var(--scarlet-dark);
+  box-shadow: 0 0 0 1px var(--scarlet-dark);
+}
+.designs img {
+  border-radius: 8px;
+  object-fit: cover;
+}
+.furniture .product-info > a:not(.primary),
+.parcel-list a {
+  color: var(--scarlet-dark);
+  font-weight: 600;
+  font-size: 15px;
+}
+.parcel-list {
+  margin-top: 44px;
+}
+.parcel-list > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+.parcel-list article {
+  padding: 14px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: white;
+}
+.parcel-list img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.parcel-list a {
+  margin-top: auto;
+}
+@media (max-width: 900px) {
+  .furniture .product-media {
+    position: static;
+  }
+  .furniture-photo {
+    max-height: 48vh;
+    margin: auto;
+  }
+}
+
+.board-spec {
+  background: white;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #dddfe9;
+}
+.board-spec p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.commerce .board-card .furniture-cover img {
+  object-fit: cover;
+}
+.board-card .furniture-cover {
+  border: 1px solid #eee;
+}
+
+.commerce .board-options button {
+  width: 100%;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  justify-items: start;
+  text-align: left;
+  gap: 12px;
+  white-space: normal;
+  height: auto;
+  margin-right: 0;
+  line-height: 1.45;
+}
+.board-options button img {
+  width: 44px;
+  height: 44px;
+}
+.board-options button strong {
+  display: block;
+  font-size: 14px;
+}
+
+.commerce .tap-card .furniture-cover:not([data-count="3"]) img {
+  object-fit: contain;
+}
+
+.commerce .tool-card .furniture-cover img,
+.furniture .listing-gallery .product-image img {
+  object-fit: contain;
+  background: white;
 }

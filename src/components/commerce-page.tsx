@@ -59,12 +59,16 @@ async function Content({ page }: { page: Section }) {
       ? (
           await db().query<Item>(
             (page === "manage"
-              ? "SELECT * FROM freight.products "
-              : "SELECT id,stock,active,version,data - 'purchasePrice' - 'purchaseBasis' AS data FROM freight.products WHERE active ") +
-              "ORDER BY data->>'name'",
+              ? "SELECT * FROM freight.products WHERE data->>'sample' IS DISTINCT FROM 'true' "
+              : "SELECT id,stock,active,version,data - 'purchasePrice' - 'purchaseBasis' AS data FROM freight.products WHERE active AND data->>'sample' IS DISTINCT FROM 'true' ") +
+              "ORDER BY CASE data->>'name' WHEN 'Applied Nutrition Critical Whey Protein Powder' THEN 0 WHEN 'Myprotein Impact Whey Protein' THEN 1 WHEN 'Applied Nutrition BodyFuel Electrolyte Water' THEN 2 WHEN 'Halifax & Provence · Complete furniture parcel' THEN 3 ELSE 4 END, data#>>'{catalogue,section}', data->>'name'",
           )
         ).rows
       : [];
+  for (const { data } of items) {
+    if (data.catalogue?.furniture)
+      data.catalogue.stockType = data.catalogue.furniture;
+  }
   const methods =
     page === "manage"
       ? (

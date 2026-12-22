@@ -1,8 +1,11 @@
 import "server-only";
+import type { PoolClient } from "pg";
+import type { OrderData } from "./commerce";
+import { quoteMix } from "./catalogue";
 import { lanes, settleKes } from "./pricing-store";
 import { estimates, productCurrency } from "./pricing";
 import { z } from "zod";
-import { operation, type Account } from "./operations";
+import { queueCustomer, operation, type Account } from "./operations";
 import {
   buySchema,
   listingPath,
@@ -16,12 +19,95 @@ import {
   type Payment,
   type Order,
 } from "./commerce";
+async function alertTeam(
+  sql: PoolClient,
+  id: string,
+  version: number,
+  status: OrderData["status"],
+) {
+  const recipient = process.env.ORDER_TO;
+  if (
+    !recipient ||
+    ![
+      "Requested",
+      "Awaiting payment",
+      "Payment review",
+      "Cancelled",
+      "Paid",
+    ].includes(status)
+  )
+    return;
+  await sql.query(
+    "INSERT INTO freight.mail(id,recipient,kind,payload) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+    [
+      "staff-order:" + id + ":" + version,
+      recipient,
+      "Staff " + status,
+      { ref: id.slice(0, 8).toUpperCase() },
+    ],
+  );
+}
 export class CommerceError extends Error {}
 function check(
   value: unknown,
   message = "This record changed. Refresh and try again.",
 ): asserts value {
   if (!value) throw new CommerceError(message);
+}
+// All offers for this lot share the same stock. Lock in a stable order
+// before reserving individual pieces or the entire parcel.
+async function changeStock(
+  sql: PoolClient,
+  product: NonNullable<OrderData["product"]>,
+  release: boolean,
+) {
+  const { rows } = await sql.query<Item>(
+    "SELECT * FROM freight.products WHERE coalesce(data#>>'{catalogue,stockType}',data#>>'{catalogue,furniture}') IS NOT NULL AND coalesce(data#>>'{catalogue,lotId}','halifax')=$1 ORDER BY id FOR UPDATE",
+    [product.lotId ?? "halifax"],
+  );
+  const parcel = rows.find(
+    (r) =>
+      (r.data.catalogue?.stockType ?? r.data.catalogue?.furniture) === "parcel",
+  );
+  const listing = rows.find((r) => r.id === product.id);
+  const unavailable =
+    "This stock is no longer available in the requested quantity.";
+  check(parcel && listing && (release || listing.active), unavailable);
+  const code = product.stockCode ?? product.furnitureCode;
+  const whole = code === "PARCEL";
+  check(whole === (listing.id === parcel.id));
+  const inventory = parcel.data.catalogue!.variants;
+  const affected = rows.filter(
+    (r) => r.id !== parcel.id && (whole || r.id === listing.id),
+  );
+  const changes = new Map<string, number>();
+  for (const row of affected) {
+    const c = row.data.catalogue!;
+    for (const v of c.variants) {
+      if (!whole && code !== v.code) continue;
+      const delta = whole ? v.quantity! : product.quantity;
+      const remaining = v.remaining! + (release ? delta : -delta);
+      check(
+        remaining >= 0 && remaining <= v.quantity! && !changes.has(v.code),
+        unavailable,
+      );
+      changes.set(v.code, remaining);
+      v.remaining = remaining;
+    }
+    const total = c.variants.reduce((sum, v) => sum + v.remaining!, 0);
+    await sql.query(
+      "UPDATE freight.products SET stock=$1,data=$2,version=version+1 WHERE id=$3",
+      [total, row.data, row.id],
+    );
+  }
+  check(changes.size === (whole ? inventory.length : 1), unavailable);
+  for (const v of inventory)
+    if (changes.has(v.code)) v.remaining = changes.get(v.code);
+  const complete = inventory.every((v) => v.remaining === v.quantity);
+  await sql.query(
+    "UPDATE freight.products SET stock=$1,data=$2,version=version+1 WHERE id=$3",
+    [complete ? 1 : 0, parcel.data, parcel.id],
+  );
 }
 export async function saveCommerce(account: Account, form: FormData) {
   const fields = Object.fromEntries(form);
@@ -88,6 +174,15 @@ export async function saveCommerce(account: Account, form: FormData) {
     const version = id
       ? z.coerce.number().int().positive().parse(fields.version)
       : 0;
+    if (action === "catalogue-status") {
+      requireAccess(admin);
+      const result = await sql.query(
+        "UPDATE freight.products SET active=$1,version=version+1 WHERE id=$2 AND version=$3 AND data ? 'catalogue' AND data#>>'{catalogue,staffOnly}' IS NULL",
+        [fields.active === "on", id, version],
+      );
+      check(result.rowCount);
+      return "Visibility saved.";
+    }
     if (action === "product" || action === "method") {
       requireAccess(admin);
       const active = fields.active === "on";
@@ -110,7 +205,8 @@ export async function saveCommerce(account: Account, form: FormData) {
               " WHERE id=$" +
               (params.length + 1) +
               " AND version=$" +
-              (params.length + 2),
+              (params.length + 2) +
+              (product ? " AND NOT (data ? 'catalogue')" : ""),
             [...params, id, version],
           )
         : await sql.query(
@@ -139,65 +235,159 @@ export async function saveCommerce(account: Account, form: FormData) {
         const { quantity, mode } = buySchema.parse(fields);
         const item = (
           await sql.query<Item>(
-            "SELECT * FROM freight.products WHERE id=$1 AND version=$2 AND active AND stock >= $3 FOR SHARE",
+            "SELECT * FROM freight.products WHERE id=$1 AND version=$2 AND active AND (stock >= $3 OR data ? 'catalogue') FOR SHARE",
             [id, version, quantity],
           )
         ).rows[0];
         check(item, "Listing changed or unavailable. Refresh the marketplace.");
         const p = item.data;
-        const estimate = estimates(p, quantity, await lanes(sql)).find(
-          (l) => l.mode === mode,
-        );
-        if (fields.rateRevision)
-          check(
-            estimate && estimate.revision === fields.rateRevision,
-            "Shipping rates have changed. Refresh to see the updated estimate.",
+        if (p.catalogue?.stockType || p.catalogue?.furniture) {
+          const whole =
+            (p.catalogue.stockType ?? p.catalogue.furniture) === "parcel";
+          const variant = p.catalogue.variants.find(
+            (v) => v.code === fields.variant,
           );
-        const subtotal = (Math.round(p.price * 100) * quantity) / 100;
-        const goods = await settleKes(sql, subtotal, productCurrency(p));
-        const delivery =
-          estimate &&
-          (await settleKes(sql, estimate.shipping, estimate.currency));
-        const kes = {
-          ...goods,
-          total: Math.round((goods.total + (delivery?.total ?? 0)) * 100) / 100,
-          deliveryFx: delivery?.fx,
-        };
-        request = {
-          mode,
-          origin: p.origin ?? "United Kingdom",
-          currency: "KES",
-          notes: z
-            .string()
-            .trim()
-            .max(500)
-            .parse(fields.notes ?? ""),
-          items: [
-            {
+          check(
+            whole
+              ? quantity === 1 && item.stock === 1
+              : variant && quantity <= variant.remaining!,
+            "The selected stock is unavailable.",
+          );
+          const code = whole ? "PARCEL" : variant!.code;
+          const url = new URL(
+            listingPath(item.id),
+            process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
+          );
+          url.searchParams.set("variant", code);
+          request = {
+            origin: p.origin,
+            mode,
+            currency: "KES",
+            notes: z.string().trim().min(1).max(120).parse(fields.notes),
+            items: [
+              {
+                name: p.name,
+                quantity,
+                url: url.href,
+                details: whole
+                  ? "Full parcel · " +
+                    p.pack +
+                    " units · " +
+                    p.catalogue.variants.length +
+                    " stock codes"
+                  : code + " · " + variant!.label + " · " + variant!.finish,
+              },
+            ],
+            product: {
+              id: item.id,
+              stockCode: code,
+              lotId: p.catalogue.lotId ?? "halifax",
+              pack: p.pack,
+              quantity,
+            },
+          };
+        } else if (p.catalogue) {
+          const mix = quoteMix(
+            p.catalogue,
+            z
+              .string()
+              .max(3000)
+              .transform((s) => JSON.parse(s))
+              .parse(fields.mix),
+            mode,
+          );
+          check(
+            mix && mix.quantity === quantity,
+            "Check the variant quantities and minimum order.",
+          );
+          const url = new URL(
+            listingPath(item.id),
+            process.env.PORTAL_ORIGIN || "https://deltexlinkcargo.com",
+          );
+          request = {
+            origin: "United Kingdom",
+            mode,
+            currency: "KES",
+            notes: z.string().trim().min(1).max(120).parse(fields.notes),
+            items: mix.lines.map(({ variant, quantity, unit }) => ({
               name: p.name,
               quantity,
-              url: new URL(
-                listingPath(item.id),
-                process.env.PORTAL_ORIGIN ||
-                  (process.env.NODE_ENV === "production"
-                    ? "https://deltexlinkcargo.com"
-                    : "http://127.0.0.1:" + (process.env.PORT || "4173")),
-              ).href,
+              url: url.href + "&variant=" + variant.code,
               details:
-                (p.kind === "Pallet"
-                  ? p.pack + " units per pallet · "
-                  : "Single item · ") + p.description,
+                variant.label +
+                " · " +
+                mix.tier +
+                " · KES " +
+                unit.toFixed(2) +
+                " each including " +
+                mode.toLowerCase() +
+                " freight",
+            })),
+            product: {
+              id: item.id,
+              tier: mix.tier,
+              pack: 1,
+              quantity,
+              subtotal: mix.total,
+              kes: { goods: mix.total, total: mix.total, currency: "KES" },
             },
-          ],
-          product: {
-            id: item.id,
-            estimate,
-            pack: p.pack,
-            quantity,
-            subtotal,
-            kes: { ...kes, goods: goods.total },
-          },
-        };
+          };
+        } else {
+          const estimate = estimates(p, quantity, await lanes(sql)).find(
+            (l) => l.mode === mode,
+          );
+          if (fields.rateRevision)
+            check(
+              estimate && estimate.revision === fields.rateRevision,
+              "Shipping rates have changed. Refresh to see the updated estimate.",
+            );
+          const subtotal = (Math.round(p.price * 100) * quantity) / 100;
+          const goods = await settleKes(sql, subtotal, productCurrency(p));
+          const delivery =
+            estimate &&
+            (await settleKes(sql, estimate.shipping, estimate.currency));
+          const kes = {
+            ...goods,
+            total:
+              Math.round((goods.total + (delivery?.total ?? 0)) * 100) / 100,
+            deliveryFx: delivery?.fx,
+          };
+          request = {
+            mode,
+            origin: p.origin ?? "United Kingdom",
+            currency: "KES",
+            notes: z
+              .string()
+              .trim()
+              .max(500)
+              .parse(fields.notes ?? ""),
+            items: [
+              {
+                name: p.name,
+                quantity,
+                url: new URL(
+                  listingPath(item.id),
+                  process.env.PORTAL_ORIGIN ||
+                    (process.env.NODE_ENV === "production"
+                      ? "https://deltexlinkcargo.com"
+                      : "http://127.0.0.1:" + (process.env.PORT || "4173")),
+                ).href,
+                details:
+                  (p.kind === "Pallet"
+                    ? p.pack + " units per pallet · "
+                    : "Single item · ") + p.description,
+              },
+            ],
+            product: {
+              id: item.id,
+              estimate,
+              pack: p.pack,
+              quantity,
+              subtotal,
+              kes: { ...kes, goods: goods.total },
+            },
+          };
+        }
       }
       const result = await sql.query(
         "INSERT INTO freight.orders(owner,data) VALUES($1,$2) RETURNING id",
@@ -219,6 +409,14 @@ export async function saveCommerce(account: Account, form: FormData) {
           },
         ],
       );
+      await alertTeam(sql, result.rows[0].id, 1, "Requested");
+      await queueCustomer(
+        sql,
+        account.accountId,
+        "Order Requested",
+        { ref: result.rows[0].id.slice(0, 8).toUpperCase() },
+        "order:" + result.rows[0].id + ":1",
+      );
       return (
         "Request " +
         result.rows[0].id.slice(0, 8).toUpperCase() +
@@ -226,8 +424,8 @@ export async function saveCommerce(account: Account, form: FormData) {
       );
     }
     const order = (
-      await sql.query<Order>(
-        "SELECT data FROM freight.orders WHERE id=$1 AND version=$2 AND (owner=$3 OR $4) FOR UPDATE",
+      await sql.query<Order & { owner: string }>(
+        "SELECT data,owner FROM freight.orders WHERE id=$1 AND version=$2 AND (owner=$3 OR $4) FOR UPDATE",
         [id, version, account.accountId, operator],
       )
     ).rows[0];
@@ -246,7 +444,9 @@ export async function saveCommerce(account: Account, form: FormData) {
       d.status = "Quoted";
     } else if (action === "accept") {
       requireAccess(customer && previous === "Quoted");
-      if (d.product) {
+      if (d.product?.stockCode || d.product?.furnitureCode)
+        await changeStock(sql, d.product, false);
+      else if (d.product && !d.product.tier) {
         const result = await sql.query(
           "UPDATE freight.products SET stock=stock-$1,version=version+1 WHERE id=$2 AND active AND stock>=$1 AND data->>'name'=$3 AND (data->>'pack')::int=$4 AND COALESCE(data->>'origin','United Kingdom')=$5",
           [
@@ -268,7 +468,12 @@ export async function saveCommerce(account: Account, form: FormData) {
         (customer || operator) &&
           ["Requested", "Quoted", "Awaiting payment"].includes(previous),
       );
-      if (previous === "Awaiting payment" && d.product)
+      if (
+        previous === "Awaiting payment" &&
+        (d.product?.stockCode || d.product?.furnitureCode)
+      )
+        await changeStock(sql, d.product, true);
+      else if (previous === "Awaiting payment" && d.product && !d.product.tier)
         await sql.query(
           "UPDATE freight.products SET stock=stock+$1,version=version+1 WHERE id=$2",
           [d.product.quantity, d.product.id],
@@ -305,6 +510,19 @@ export async function saveCommerce(account: Account, form: FormData) {
     await sql.query(
       "UPDATE freight.orders SET data=$1,updated=now(),version=version+1 WHERE id=$2",
       [d, id],
+    );
+    if (customer || d.status === "Paid")
+      await alertTeam(sql, id!, version + 1, d.status);
+    await queueCustomer(
+      sql,
+      order.owner,
+      action === "reject" ? "Payment correction" : "Order " + d.status,
+      {
+        ref: id!.slice(0, 8).toUpperCase(),
+        total: d.offer?.total,
+        currency: d.offer?.currency,
+      },
+      "order:" + id + ":" + (version + 1),
     );
     return "Updated to " + d.status + ".";
   });

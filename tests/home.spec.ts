@@ -15,6 +15,11 @@ test("contact can be opened, reviewed and dismissed", async ({
   for (const area of ["dialog", "footer"]) {
     const offices = page.locator(area + " .offices");
     await expect(offices.locator("address")).toHaveCount(4);
+    const uk = offices.locator("address").filter({ hasText: "UK Office" });
+    await expect(uk).toContainText("Deltex Cargo (Air/Sea) – [Your name]");
+    await expect(uk).toContainText("JS Windows, Betam Road");
+    await expect(uk).toContainText("Hayes UB3 1SR");
+    await expect(uk.locator('a[href="tel:+447756142485"]')).toBeVisible();
     await expect(offices.getByText("China – Guangzhou")).toBeVisible();
     await expect(offices.locator('a[href="tel:+254714076995"]')).toBeVisible();
   }
