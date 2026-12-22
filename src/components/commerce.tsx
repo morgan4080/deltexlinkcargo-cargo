@@ -505,8 +505,18 @@ export function Shop({
   items: Item[];
   customer: boolean;
 }) {
-  const [filter, setFilter] = useState("All"),
-    [query, search] = useState("");
+  const [query, search] = useState("");
+  const type = useSearchParams().get("type");
+  const filter =
+    ["bulk", "single", "pallet", "wholesale"].find((k) => k === type) ?? "all";
+  const setFilter = (key: string, reset = false) => {
+    const url = new URL(window.location.href);
+    if (key === "all") url.searchParams.delete("type");
+    else url.searchParams.set("type", key);
+    if (reset) url.searchParams.delete("category");
+    window.history.replaceState(null, "", url);
+    show(24);
+  };
   const [limit, show] = useState(24);
   const initial = useSearchParams().get("category");
   const [sections, setSections] = useState<string[]>(
@@ -565,17 +575,21 @@ export function Shop({
   }
   const matched = items.filter((row) => {
     const p = row.data;
+    const sale = p.catalogue
+      ? pricingRule(p.catalogue).sale
+      : (p.moq ?? 1) > 1
+        ? "wholesale"
+        : "single";
+    const wholesale = sale === "tiered" || sale === "wholesale";
+    const pallet = p.kind === "Pallet";
+    const matchesType =
+      filter === "all" ||
+      (filter === "bulk" && (pallet || wholesale)) ||
+      (filter === "wholesale" && wholesale) ||
+      (filter === "pallet" && pallet) ||
+      (filter === "single" && !pallet && sale !== "wholesale");
     return (
-      (filter === "All" ||
-        (filter === "Wholesale"
-          ? p.catalogue
-            ? ["tiered", "wholesale"].includes(pricingRule(p.catalogue).sale)
-            : (p.moq ?? 1) > 1
-          : p.kind === filter &&
-            (filter !== "Single" ||
-              (p.catalogue
-                ? pricingRule(p.catalogue).sale !== "wholesale"
-                : (p.moq ?? 1) === 1)))) &&
+      matchesType &&
       (
         (p.origin === "China" ? "China" : "UK United Kingdom") +
         " " +
@@ -602,7 +616,7 @@ export function Shop({
   const clear = () => {
     setSections([]);
     setMakers([]);
-    setFilter("All");
+    setFilter("all", true);
     search("");
     show(24);
   };
@@ -656,25 +670,20 @@ export function Shop({
           </strong>
           <div>
             {[
-              "All",
-              "Single",
+              ["all", "All products"],
+              ["single", "Single items"],
+              ["bulk", "Bulk & wholesale"],
               ...(items.some((i) => i.data.kind === "Pallet")
-                ? ["Pallet"]
+                ? [["pallet", "Bulk lots"]]
                 : []),
-              "Wholesale",
-            ].map((k) => (
+              ["wholesale", "Wholesale"],
+            ].map(([k, label]) => (
               <button
                 key={k}
                 aria-pressed={filter === k}
                 onClick={() => setFilter(k)}
               >
-                {k === "Single"
-                  ? "Single items"
-                  : k === "Pallet"
-                    ? "Bulk lots"
-                    : k === "Wholesale"
-                      ? "Wholesale"
-                      : "All products"}
+                {label}
               </button>
             ))}
           </div>

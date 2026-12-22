@@ -99,7 +99,7 @@ test("three shopping slides loop and preserve the product", async ({
   const item = page.getByLabel("Product name or link");
   await item.fill("Running shoes");
   await gallery.getByLabel("Play slides").click();
-  for (const label of ["Shopping", "Marketplace", "Sourcing"]) {
+  for (const label of ["Wholesale", "Marketplace", "Sourcing"]) {
     await gallery.locator("i").evaluate((el) => el.getAnimations()[0].finish());
     await expect(gallery).toContainText(label);
   }

@@ -50,7 +50,7 @@ test("category, manufacturer and search narrow the same results", async ({
   );
   await page.getByRole("searchbox").fill("Impact Whey Isolate");
   await expect(count).toHaveText("1 product");
-  await filters.getByText("Clear all").click();
+  await filters.getByRole("button", { name: "Clear all" }).click();
   await expect(count).toHaveText(initial);
   await page.getByRole("searchbox").fill("Cordless drill");
   await expect(count).toHaveText("0 products");
@@ -314,4 +314,34 @@ test("Aptamil stages use the corresponding UK pack and air-only prices", async (
       index ? "1" : "360",
     );
   }
+});
+
+test("Wholesale slide opens a shareable selection of pallets and wholesale stock", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Next slide" }).click();
+  await page.getByRole("link", { name: "Browse bulk products" }).click();
+  await expect(page).toHaveURL(/marketplace\?type=bulk$/);
+  const bulk = page.getByRole("button", { name: "Bulk & wholesale" });
+  await expect(bulk).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(bulk).toHaveAttribute("aria-pressed", "true");
+  const count = async () =>
+    parseInt(await page.locator(".shop-tools:visible strong").innerText());
+  const combined = await count();
+  const lots = page.getByRole("button", { name: "Bulk lots", exact: true });
+  await lots.click();
+  await expect(lots).toHaveAttribute("aria-pressed", "true");
+  expect(await count()).toBeLessThan(combined);
+  const wholesale = page.getByRole("button", {
+    name: "Wholesale",
+    exact: true,
+  });
+  await wholesale.click();
+  await expect(wholesale).toHaveAttribute("aria-pressed", "true");
+  expect(await count()).toBeLessThan(combined);
+  await page.getByRole("button", { name: "Clear all", exact: true }).click();
+  await expect(page).toHaveURL(/\/marketplace$/);
+  expect(await count()).toBeGreaterThan(combined);
 });

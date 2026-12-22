@@ -5,7 +5,7 @@ import Image from "next/image";
 import { BackgroundRipple } from "./background-ripple";
 import { Icon } from "./icon";
 import { StartList } from "./start-list";
-import shopping from "../../assets/shopping.webp";
+import wholesale from "../../assets/wholesale.webp";
 import market from "../../assets/market.webp";
 import "./hero.css";
 
@@ -25,16 +25,16 @@ const slides = [
   },
   {
     theme: "air",
-    label: "Shopping",
-    tag: "Shop by link",
-    title: "Shop the UK",
-    accent: "and China.",
+    label: "Wholesale",
+    tag: "Bulk orders & wholesale",
+    title: "Buy in bulk.",
+    accent: "Stock up.",
     description:
-      "Choose a store, copy a product link and send it to us. We’ll handle the purchase and delivery to your town in Kenya.",
-    photo: shopping,
-    alt: "Shopping bags, headphones and a folded knit",
-    href: "/shopping",
-    action: "Explore stores",
+      "Browse full pallets and wholesale packs. Check minimum quantities and compare prices in KES before you order for delivery to Kenya.",
+    photo: wholesale,
+    alt: "Cartons secured with red straps on a pallet beside an open case of six bottles",
+    href: "/marketplace?type=bulk",
+    action: "Browse bulk products",
   },
   {
     theme: "market",
