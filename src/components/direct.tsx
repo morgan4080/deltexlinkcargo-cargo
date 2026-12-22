@@ -13,14 +13,12 @@ export function Direct({ config: c }: { config: ContactInfo }) {
 
 const offices = [
   {
-    name: "UK Office",
+    name: "UK Warehouse",
     address: (
       <>
-        Deltex Cargo (Air/Sea) – [Your name]
+        JS Windows Betam Road Hayes
         <br />
-        JS Windows, Betam Road
-        <br />
-        Hayes UB3 1SR
+        UB3 1SR
       </>
     ),
     phone: "+44 7756 142485",

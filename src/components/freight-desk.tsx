@@ -140,9 +140,10 @@ function Warehouses({ items }: { items: Warehouse[] }) {
           <div>
             <strong>{place(w)}</strong>
             <small>
-              {w.allowed_modes?.join(" / ")} · {w.address} ·{" "}
+              {w.allowed_modes?.join(" / ")} ·{" "}
               {w.active ? "Active" : "Inactive"}
             </small>
+            <small style={{ whiteSpace: "pre-line" }}>{w.address}</small>
           </div>
           <Action
             secondary
