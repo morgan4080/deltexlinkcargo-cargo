@@ -1313,6 +1313,9 @@
   margin-top: auto;
 }
 @media (max-width: 900px) {
+  .furniture .product-layout + .product-spec {
+    margin-top: 28px;
+  }
   .furniture .product-media {
     position: static;
   }
