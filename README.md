@@ -95,7 +95,7 @@ Read the [digital service review](docs/digital-service-review.md) for the KITH c
 On a fresh local installation, run `node scripts/setup-freight.mjs` after CMS setup with PGUSER and PGPASSWORD set for a local PostgreSQL administrator. This creates the freight schema and a separate runtime role, then appends FREIGHT_DATABASE_URL to the ignored root .env.local. Keep that credential private. Rebuild the CMS after controller changes. The authenticated workspace supplies the stable Strapi user document ID. Next.js uses it for ownership checks. Existing CMS shipments remain separate.
 
 1. In Staff → Warehouses, add locations in the supported markets. Disabling a location removes its lanes from future offers.
-2. Price eligible UK and China origins to Kenya. UK air and sea use GBP/kg. China air uses USD/kg and sea uses KES/CBM.
+2. Price eligible UK and China origins to Kenya. UK defaults are £7.99/kg by air and £2.50/kg by sea. Imported marketplace prices already include the December 2026 10% reduction. China air uses USD/kg and sea uses KES/CBM.
 3. Submit a request while signed in or save the private one-time code and redeem it in the customer portal. A reference or matching email alone grants no access.
 4. Staff select a lane, enter scope and transit time, then issue the offer. Review the route against the requested addresses. The customer can confirm or decline. Refresh to see the latest changes.
 5. Confirmation creates the booking. Staff record the carrier reference and advance events in sequence. Times are recorded in UTC. The tracker represents the entire consignment. Events are entered manually.

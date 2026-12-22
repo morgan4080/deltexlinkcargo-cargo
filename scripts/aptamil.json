@@ -6,7 +6,7 @@
     "origin": "United Kingdom",
     "kind": "Single",
     "pack": 1,
-    "price": 3000,
+    "price": 2700,
     "image": "/aptamil/5-4-1.webp",
     "catalogue": {
       "brand": "Aptamil",
@@ -18,24 +18,24 @@
         {
           "label": "Stage 1 · First Infant Milk · 800g",
           "code": "5-4-1",
-          "air": 3000,
-          "casePrice": 18000,
+          "air": 2700,
+          "casePrice": 16200,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil/0-6-months/aptamil-infant-formula-800-grams.html",
           "image": "/aptamil/5-4-1.webp"
         },
         {
           "label": "Stage 2 · Follow-On Milk · 800g",
           "code": "5-4-2",
-          "air": 3000,
-          "casePrice": 18000,
+          "air": 2700,
+          "casePrice": 16200,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil/6-12-months/aptamil-follow-on-milk-800-grams.html",
           "image": "/aptamil/5-4-2.webp"
         },
         {
           "label": "Stage 3 · Toddler Milk · 800g",
           "code": "5-4-3",
-          "air": 3000,
-          "casePrice": 18000,
+          "air": 2700,
+          "casePrice": 16200,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil/12-24-months/aptamil-toddler-milk-1-800-grams.html",
           "image": "/aptamil/5-4-3.webp"
         }
@@ -49,7 +49,7 @@
     "origin": "United Kingdom",
     "kind": "Single",
     "pack": 1,
-    "price": 4577.76,
+    "price": 4119.98,
     "image": "/aptamil/5-5-1.webp",
     "catalogue": {
       "brand": "Aptamil",
@@ -60,24 +60,24 @@
         {
           "label": "Stage 1 · First Infant Milk · 800g",
           "code": "5-5-1",
-          "air": 4577.76,
-          "casePrice": 27466.56,
+          "air": 4119.98,
+          "casePrice": 24719.88,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil-advanced/0-6-months/aptamil-advanced-infant-formula-800-grams.html",
           "image": "/aptamil/5-5-1.webp"
         },
         {
           "label": "Stage 2 · Follow-On Milk · 800g",
           "code": "5-5-2",
-          "air": 4577.76,
-          "casePrice": 27466.56,
+          "air": 4119.98,
+          "casePrice": 24719.88,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil-advanced/6-12-months/aptamil-advanced-follow-on-milk-800-grams.html",
           "image": "/aptamil/5-5-2.webp"
         },
         {
           "label": "Stage 3 · Toddler Milk · 800g",
           "code": "5-5-3",
-          "air": 4577.76,
-          "casePrice": 27466.56,
+          "air": 4119.98,
+          "casePrice": 24719.88,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil-advanced/12-24-months/aptamil-advanced-toddler-milk-1-800-grams.html",
           "image": "/aptamil/5-5-3.webp"
         }

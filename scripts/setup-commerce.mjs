@@ -31,8 +31,8 @@ try {
     );
   }
   for (const [index, mode, unit, currency, basis] of [
-    [0, "Air", 8, "GBP", "kg"],
-    [0, "Sea", 3, "GBP", "kg"],
+    [0, "Air", 7.99, "GBP", "kg"],
+    [0, "Sea", 2.5, "GBP", "kg"],
     [1, "Sea", 66000, "KES", "CBM"],
     [2, "Sea", 66000, "KES", "CBM"],
     [3, "Air", 15, "USD", "kg"],

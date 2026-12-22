@@ -355,9 +355,16 @@ const a = user("alice"),
       packages: [{ pieces: 2, size: [100, 100, 100], unit: "cm" }],
     };
     assert.equal(
-      calculate(cargo, { ...tariff(cargo.origin, "Sea"), unit: 3, base: 0 })
+      calculate(cargo, { ...tariff(cargo.origin, "Sea"), unit: 2.5, base: 0 })
         .total,
-      30,
+      25,
+    );
+    assert.equal(
+      calculate(
+        { ...cargo, mode: "Air" },
+        { ...tariff(cargo.origin, "Air"), unit: 7.99, base: 0 },
+      ).total,
+      79.9,
     );
     assert.equal(
       calculate(cargo, { ...tariff("China", "Sea"), unit: 66000, base: 0 })
@@ -627,11 +634,11 @@ const a = user("alice"),
     );
     assert.equal(
       quoteMix(standard.catalogue, { "5-4-1": 200, "5-4-2": 160 }, "Air").total,
-      1080000,
+      972000,
     );
     assert.equal(
       quoteMix(advanced.catalogue, { "5-5-3": 6 }, "Air").total,
-      27466.56,
+      24719.88,
     );
     const pieces = [
       {
