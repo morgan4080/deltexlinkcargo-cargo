@@ -788,7 +788,7 @@ export function Shop({
                       : sale === "tiered"
                         ? "Retail · Wholesale from " + threshold
                         : "Wholesale · " + threshold + " units minimum"}{" "}
-                    · Sea freight included
+                    · {p.catalogue.airOnly ? "Air" : "Sea"} freight included
                   </small>
                   <Link prefetch={false} href={listingPath(row.id)}>
                     {vs.length > 1

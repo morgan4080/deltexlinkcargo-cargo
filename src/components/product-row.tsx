@@ -54,7 +54,7 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
               {stock !== "parcel" && (
                 <option value="wholesale">Wholesale</option>
               )}
-              {!stock && (
+              {!stock && !c.airOnly && (
                 <option value="tiered">Single item + wholesale</option>
               )}
             </select>
@@ -108,6 +108,11 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
         </p>
       ) : c.staffOnly ? (
         <p>Internal reference only. These prices are not published.</p>
+      ) : c.airOnly ? (
+        <p>
+          Air only · Enter the delivered KES price per pack. The six-pack total
+          is calculated automatically.
+        </p>
       ) : (
         <p>
           Enter delivered KES prices per unit. Quantities combine across
@@ -117,6 +122,16 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
       <div className="variant-prices">
         {c.variants.map((v, i) => (
           <div key={v.code}>
+            {c.airOnly && (
+              <Image
+                src={v.image}
+                width={112}
+                height={112}
+                unoptimized
+                style={{ objectFit: "contain", display: "block" }}
+                alt={v.label}
+              />
+            )}
             <strong>{v.label}</strong>{" "}
             <small>
               {v.code} · {v.finish}
@@ -125,7 +140,7 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
               <small>
                 {v.remaining} of {v.quantity} remaining
               </small>
-            ) : c.staffOnly ? (
+            ) : c.staffOnly || c.airOnly ? (
               <div className="shop-fields">
                 <Amount
                   price
@@ -133,12 +148,14 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
                   label="Air per tin"
                   value={v.air}
                 />
-                <Amount
-                  price
-                  name={"case" + i}
-                  label="Per six tins"
-                  value={v.casePrice}
-                />
+                {!c.airOnly && (
+                  <Amount
+                    price
+                    name={"case" + i}
+                    label="Per six tins"
+                    value={v.casePrice}
+                  />
+                )}
               </div>
             ) : (
               <div className="shop-fields">

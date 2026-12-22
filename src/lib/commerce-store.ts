@@ -222,7 +222,17 @@ export async function saveCommerce(
           sale === "tiered" || sale === "wholesale"
             ? z.coerce.number().int().min(2).max(10000).parse(fields.moq)
             : undefined;
-        if (stock) {
+        if (c.airOnly) {
+          check(
+            sale === "single" || sale === "wholesale",
+            "Choose single or wholesale pricing.",
+          );
+          for (const [i, v] of c.variants.entries()) {
+            v.air = pricing.parse(fields["air" + i]);
+            v.casePrice = Math.round(v.air * 600) / 100;
+          }
+          p.price = Math.min(...c.variants.map((v) => v.air!));
+        } else if (stock) {
           if (sale === "request") Reflect.deleteProperty(p, "price");
           else p.price = pricing.parse(fields.price);
         } else {

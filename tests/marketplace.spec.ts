@@ -282,3 +282,36 @@ test("Dunelm parcel links to colour-specific quantities", async ({
     ),
   ).toBe(true);
 });
+
+test("Aptamil stages use the corresponding UK pack and air-only prices", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".pack-scene:visible img")).toHaveCount(2);
+  for (const [index, range] of ["4", "5"].entries()) {
+    await page.goto("/marketplace?category=Baby%20formula");
+    const cards = page.locator("article.catalogue:visible");
+    await expect(cards).toHaveCount(2);
+    await cards
+      .filter({ hasText: index ? /Aptamil Advanced/ : /Aptamil ·/ })
+      .getByRole("link")
+      .first()
+      .click();
+    const picker = page.getByRole("group", { name: "Pack stages" });
+    for (const stage of [1, 2, 3]) {
+      await picker.getByRole("button", { name: "Stage " + stage }).click();
+      await expect(
+        page.locator(".product-media:visible img").first(),
+      ).toHaveJSProperty(
+        "src",
+        new URL("/aptamil/5-" + range + "-" + stage + ".webp", page.url()).href,
+      );
+    }
+    await expect(page.locator(".delivery-options:visible")).not.toContainText(
+      "Sea",
+    );
+    await expect(page.locator(".mix-options:visible input")).toHaveValue(
+      index ? "1" : "360",
+    );
+  }
+});

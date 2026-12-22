@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -26,7 +27,7 @@ export function CatalogueProduct({
   const { sale, threshold, minimum } = pricingRule(c);
   const params = useSearchParams();
   const [mode, choose] = useState<"Air" | "Sea">(
-    params.get("mode") === "Air" ? "Air" : "Sea",
+    c.airOnly || params.get("mode") === "Air" ? "Air" : "Sea",
   );
   const [focus, select] = useState(
     options.find(
@@ -67,6 +68,21 @@ export function CatalogueProduct({
       : "retail";
   const update = (code: string, n: number) =>
     set({ ...amounts, [code]: Math.max(0, Math.min(10000, Math.floor(n))) });
+  function pick(code: string) {
+    const next = options.find((o) => o.code === code)!;
+    if (!quantities[next.code])
+      set(
+        adding
+          ? { ...amounts, [next.code]: 1 }
+          : {
+              ...amounts,
+              [focus.code]: 0,
+              [next.code]: amounts[focus.code] || 1,
+            },
+      );
+    select(next);
+    add(false);
+  }
   const price = (sum: number) => format(sum, "KES");
   return (
     <div className="product-view catalogue">
@@ -75,11 +91,20 @@ export function CatalogueProduct({
       </div>
       <div className="product-layout">
         <div className="product-media">
-          <ProductGallery product={{ ...p, image: focus.image }} />
+          <ProductGallery
+            key={focus.code}
+            product={{
+              ...p,
+              image: focus.image,
+              name: c.airOnly ? p.name + " · " + focus.label : p.name,
+            }}
+          />
           <small>
-            {focus.source
-              ? "Manufacturer reference photo. Pack size or flavour may differ."
-              : "AI illustration of the category. Actual packaging may differ."}
+            {c.airOnly
+              ? "Manufacturer image · " + focus.label
+              : focus.source
+                ? "Manufacturer reference photo. Pack size or flavour may differ."
+                : "AI illustration of the category. Actual packaging may differ."}
           </small>
           <div className="product-spec">
             <h2>Product details</h2>
@@ -112,14 +137,27 @@ export function CatalogueProduct({
                   </dd>
                 </div>
               )}
-              {sale !== "single" && (
-                <div>
-                  <dt>Wholesale · {threshold}+ units</dt>
-                  <dd>
-                    {money(focus.wholesale![0], "KES")} sea ·{" "}
-                    {money(focus.wholesale![1], "KES")} air
-                  </dd>
-                </div>
+              {c.airOnly ? (
+                <>
+                  <div>
+                    <dt>Air · per pack</dt>
+                    <dd>{money(focus.air!, "KES")}</dd>
+                  </div>
+                  <div>
+                    <dt>Box of six</dt>
+                    <dd>{money(focus.casePrice!, "KES")}</dd>
+                  </div>
+                </>
+              ) : (
+                sale !== "single" && (
+                  <div>
+                    <dt>Wholesale · {threshold}+ units</dt>
+                    <dd>
+                      {money(focus.wholesale![0], "KES")} sea ·{" "}
+                      {money(focus.wholesale![1], "KES")} air
+                    </dd>
+                  </div>
+                )
               )}
             </dl>
             <p>{p.longDescription}</p>
@@ -141,7 +179,9 @@ export function CatalogueProduct({
           </div>
           <h1>{p.name}</h1>
           <div className="product-price">
-            {price(focus[tier]![mode === "Sea" ? 0 : 1])}{" "}
+            {price(
+              c.airOnly ? focus.air! : focus[tier]![mode === "Sea" ? 0 : 1],
+            )}{" "}
             <small>per unit · {tier}</small>
           </div>
           <p>
@@ -158,25 +198,33 @@ export function CatalogueProduct({
               sale !== "single" &&
               "Mix variants of this product to reach the threshold."}
           </p>
+          {c.airOnly && (
+            <div className="stage-picker" role="group" aria-label="Pack stages">
+              {options.map((v, i) => (
+                <button
+                  type="button"
+                  key={v.code}
+                  aria-pressed={v === focus}
+                  disabled={adding && !!quantities[v.code]}
+                  onClick={() => pick(v.code)}
+                >
+                  <Image
+                    src={v.image}
+                    width={88}
+                    height={88}
+                    alt=""
+                    unoptimized
+                  />
+                  Stage {i + 1}
+                </button>
+              ))}
+            </div>
+          )}
           <label>
             {adding ? "Add a variant" : "Choose a variant"}
             <select
               value={adding ? "" : focus.code}
-              onChange={(e) => {
-                const next = options.find((o) => o.code === e.target.value)!;
-                if (!quantities[next.code])
-                  set(
-                    adding
-                      ? { ...amounts, [next.code]: 1 }
-                      : {
-                          ...amounts,
-                          [focus.code]: 0,
-                          [next.code]: amounts[focus.code] || 1,
-                        },
-                  );
-                select(next);
-                add(false);
-              }}
+              onChange={(e) => pick(e.target.value)}
             >
               {adding && (
                 <option disabled value="">
@@ -202,7 +250,10 @@ export function CatalogueProduct({
                   <span>
                     {v.label}
                     <small>
-                      {price(v[tier]![mode === "Sea" ? 0 : 1])} each
+                      {price(
+                        c.airOnly ? v.air! : v[tier]![mode === "Sea" ? 0 : 1],
+                      )}{" "}
+                      each
                     </small>
                   </span>
                   <input
@@ -234,6 +285,7 @@ export function CatalogueProduct({
           )}
           <div className="delivery-options">
             {(["Sea", "Air"] as const).map((m, i) => {
+              if (c.airOnly && m === "Sea") return null;
               const sum = quoteMix(c, quantities, m);
               return (
                 <label key={m}>

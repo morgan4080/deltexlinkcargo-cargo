@@ -23,6 +23,7 @@ export type Catalogue = {
   brand: string;
   variants: Variant[];
   staffOnly?: boolean;
+  airOnly?: boolean;
   minimum?: number;
   edited?: boolean;
   sale?: "single" | "wholesale" | "tiered" | "request";
@@ -39,6 +40,7 @@ export type Mix = Record<string, number>;
 export function quoteMix(c: Catalogue, quantities: Mix, mode: "Sea" | "Air") {
   if (
     c.staffOnly ||
+    (c.airOnly && mode !== "Air") ||
     !quantities ||
     typeof quantities !== "object" ||
     Array.isArray(quantities)
@@ -59,7 +61,9 @@ export function quoteMix(c: Catalogue, quantities: Mix, mode: "Sea" | "Air") {
   const lines = [];
   for (const [code, n] of entries) {
     const variant = c.variants.find((v) => v.code === code);
-    const unit = variant?.[tier]?.[mode === "Sea" ? 0 : 1];
+    const unit = c.airOnly
+      ? variant?.air
+      : variant?.[tier]?.[mode === "Sea" ? 0 : 1];
     if (!variant || !unit || !Number.isSafeInteger(n) || n < 1) return;
     cents += Math.round(unit * 100) * n;
     lines.push({ variant, quantity: n, unit });

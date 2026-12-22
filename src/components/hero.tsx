@@ -5,7 +5,6 @@ import Image from "next/image";
 import { BackgroundRipple } from "./background-ripple";
 import { Icon } from "./icon";
 import { StartList } from "./start-list";
-import unboxing from "../../assets/unboxing.webp";
 import shopping from "../../assets/shopping.webp";
 import market from "../../assets/market.webp";
 import "./hero.css";
@@ -18,9 +17,9 @@ const slides = [
     title: "You name it.",
     accent: "We source it.",
     description:
-      "Tell us what you need, from a single pair of trainers to stock for your shop. We’ll check availability and quote delivery to Kenya in KES.",
-    photo: unboxing,
-    alt: "A shopper unpacking a pair of cream and orange trainers",
+      "Tell us what you need, from an individual item to stock for your shop. We’ll check availability and quote delivery to Kenya in KES.",
+    photo: null,
+    alt: "Aptamil 1 First Infant Milk and Aptamil 2 Follow On Milk, 800 g packs",
     href: "",
     action: "",
   },
@@ -110,16 +109,37 @@ export function Hero() {
           ))}
         </div>
         <div className="campaign">
-          {slides.map(({ theme, photo, alt }, i) => (
-            <Image
-              key={theme}
-              src={photo}
-              alt={alt}
-              aria-hidden={slide !== i}
-              sizes="(max-width: 900px) 94vw, 44vw"
-              preload={i === 0}
-            />
-          ))}
+          {slides.map(({ theme, photo, alt }, i) =>
+            photo ? (
+              <Image
+                key={theme}
+                src={photo}
+                alt={alt}
+                aria-hidden={slide !== i}
+                sizes="(max-width: 900px) 94vw, 44vw"
+              />
+            ) : (
+              <div
+                key={theme}
+                className="pack-scene"
+                aria-hidden={slide !== i}
+                role="img"
+                aria-label={alt}
+              >
+                {[1, 2].map((n) => (
+                  <Image
+                    key={n}
+                    alt=""
+                    width={800}
+                    height={800}
+                    unoptimized
+                    preload
+                    src={"/aptamil/5-4-" + n + ".webp"}
+                  />
+                ))}
+              </div>
+            ),
+          )}
           <div className="kenya-note">
             <Icon name="destination" />
             <div>

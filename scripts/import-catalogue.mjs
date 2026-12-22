@@ -498,6 +498,20 @@ function dataFor(g) {
   };
 }
 const data = groups.map(dataFor);
+for (const product of JSON.parse(
+  readFileSync(new URL("./aptamil.json", import.meta.url), "utf8"),
+)) {
+  for (const v of product.catalogue.variants) {
+    assert(
+      !keys.has(v.code) &&
+        v.air > 0 &&
+        Math.round(v.air * 600) === Math.round(v.casePrice * 100) &&
+        existsSync("public" + v.image),
+    );
+    keys.add(v.code);
+  }
+  data.push(product);
+}
 console.log(data.length, "products", keys.size, "variants");
 if (process.argv.includes("--check")) process.exit(0);
 const url = catalogueDatabase();

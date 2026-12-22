@@ -616,6 +616,23 @@ const a = user("alice"),
       ).rows[0].stock,
       0,
     );
+    const [standard, advanced] = require("./aptamil.json");
+    assert.equal(
+      quoteMix(standard.catalogue, { "5-4-1": 359 }, "Air"),
+      undefined,
+    );
+    assert.equal(
+      quoteMix(standard.catalogue, { "5-4-1": 360 }, "Sea"),
+      undefined,
+    );
+    assert.equal(
+      quoteMix(standard.catalogue, { "5-4-1": 200, "5-4-2": 160 }, "Air").total,
+      1080000,
+    );
+    assert.equal(
+      quoteMix(advanced.catalogue, { "5-5-3": 6 }, "Air").total,
+      27466.56,
+    );
     const pieces = [
       {
         code: "B127",
