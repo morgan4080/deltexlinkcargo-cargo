@@ -1,8 +1,8 @@
 "use client";
 import { useShipment } from "./shipment";
 import { converted, fxLabel } from "@/lib/pricing";
-import { FadingBar } from "@/components/fading-bar";
-import { useState, useTransition, useRef, type ReactNode } from "react";
+import { PortalMenu } from "./portal-menu";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { markets } from "@/lib/content";
 import {
@@ -24,8 +24,8 @@ import {
 import { can, roles, descriptions } from "@/lib/permissions";
 import { AuditLog } from "./audit-log";
 import { EmailLibrary } from "./email-library";
-import { Brand, Icon } from "./icon";
-import { signOut } from "@/app/login/actions";
+import { Icon } from "./icon";
+
 import { BackgroundRipple } from "./background-ripple";
 import Link from "next/link";
 import { updateDesk } from "@/app/freight-actions";
@@ -617,7 +617,7 @@ export function FreightDesk({
   const [status, setStatus] = useState("");
   const [pending, start] = useTransition();
   const [reload, refreshLog] = useState(0);
-  const drawer = useRef<HTMLDialogElement>(null);
+
   const router = useRouter();
   const role = desk.role;
   const tabs: Panel[] = ["Overview"];
@@ -630,7 +630,6 @@ export function FreightDesk({
   }
   const panel = tabs.includes(tab) ? tab : "Overview";
   const go = (name: Panel, filter = "") => {
-    drawer.current?.close();
     setTab(name);
     setStatus(filter);
     setQuery("");
@@ -672,96 +671,18 @@ export function FreightDesk({
   const area = staff ? "Staff workspace" : "Customer portal";
   return (
     <>
-      <FadingBar className="workspace-top">
-        <div className="workspace-width">
+      <PortalMenu username={username} role={role} staff={staff}>
+        {tabs.map((name) => (
           <button
-            className="menu-trigger"
-            aria-label="Open navigation"
-            aria-haspopup="dialog"
-            aria-controls="workspace-menu"
-            onClick={() => drawer.current?.showModal()}
+            key={name}
+            aria-current={panel === name ? "page" : undefined}
+            onClick={() => go(name)}
           >
-            <Icon name="hamburger" />
+            <Icon name={sections[name]} />
+            {name}
           </button>
-          <Brand />
-          <Link
-            href="/account"
-            className="account-name"
-            aria-label={"Manage account for " + username}
-          >
-            <b>{username.slice(0, 1).toUpperCase()}</b>
-            <span>
-              {username}
-              <small>{role ?? "Customer"}</small>
-            </span>
-          </Link>
-        </div>
-      </FadingBar>
-      <dialog
-        ref={drawer}
-        id="workspace-menu"
-        aria-label={area + " navigation"}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) drawer.current?.close();
-        }}
-      >
-        <div className="menu-content">
-          <div className="row">
-            <strong>{area}</strong>
-            <button
-              aria-label="Close menu"
-              onClick={() => drawer.current?.close()}
-            >
-              <Icon name="x" />
-            </button>
-          </div>
-          <nav aria-label="Workspace">
-            {tabs.map((name) => (
-              <button
-                key={name}
-                aria-current={panel === name ? "page" : undefined}
-                onClick={() => go(name)}
-              >
-                <Icon name={sections[name]} />
-                {name}
-              </button>
-            ))}
-          </nav>
-          <div className="menu-bottom">
-            {(!staff ||
-              desk.role === "administrator" ||
-              desk.role === "operations") && (
-              <Link href="/orders">
-                Sourcing &amp; orders <Icon name="diagonal" />
-              </Link>
-            )}
-            {!staff && (
-              <Link href="/sourcing">
-                Source a product <Icon name="diagonal" />
-              </Link>
-            )}
-            {desk.role === "administrator" && (
-              <Link href="/manage">
-                Products, payments &amp; FX <Icon name="diagonal" />
-              </Link>
-            )}
-            <Link href="/marketplace">
-              Marketplace <Icon name="diagonal" />
-            </Link>
-            <Link href="/account">
-              My account <Icon name="people" />
-            </Link>
-            <Link href="/">
-              Visit website <Icon name="diagonal" />
-            </Link>
-            <form action={signOut}>
-              <button>
-                Sign out <Icon name="arrow" />
-              </button>
-            </form>
-          </div>
-        </div>
-      </dialog>
+        ))}
+      </PortalMenu>
       <div className="workspace-hero hero">
         <BackgroundRipple />
         <div className="workspace-width">
@@ -844,7 +765,7 @@ export function FreightDesk({
               <div className="desk-row">
                 {staff && role === "administrator" && (
                   <Link href="/manage" className="link">
-                    Products, payments &amp; FX <Icon name="arrow" />
+                    Manage marketplace <Icon name="arrow" />
                   </Link>
                 )}
                 {!staff && (

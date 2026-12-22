@@ -28,9 +28,10 @@ export function Listing({
     bulk = p.kind === "Pallet",
     unit = bulk ? "pallet" : "item";
   const params = useSearchParams();
+  const minimum = p.moq ?? 1;
   const [qty, setQty] = useState(() =>
     Math.max(
-      1,
+      minimum,
       Math.min(Math.floor(Number(params.get("qty"))) || 1, row.stock, 10000),
     ),
   );
@@ -101,6 +102,11 @@ export function Listing({
           </div>
           <h1>{p.name}</h1>
           <p>{p.description}</p>
+          {minimum > 1 && (
+            <p>
+              Wholesale · Minimum {minimum} {unit}s
+            </p>
+          )}
           <div className="product-price">
             {format(p.price, base)} <small>per {unit}</small>
           </div>
@@ -114,7 +120,7 @@ export function Listing({
             <div className="stepper">
               <button
                 type="button"
-                disabled={qty <= 1}
+                disabled={qty <= minimum}
                 onClick={() => setQty(qty - 1)}
                 aria-label="Decrease quantity"
               >
@@ -123,7 +129,7 @@ export function Listing({
               <input
                 type="number"
                 aria-label="Quantity"
-                min="1"
+                min={minimum}
                 max={row.stock}
                 value={qty || ""}
                 disabled={!row.stock}
@@ -136,7 +142,7 @@ export function Listing({
                   )
                 }
                 onBlur={() => {
-                  if (!qty) setQty(1);
+                  if (qty < minimum) setQty(minimum);
                 }}
               />
               <button
@@ -149,7 +155,7 @@ export function Listing({
               </button>
             </div>
             <span>
-              {row.stock
+              {row.stock >= minimum
                 ? qty * p.pack + " item" + (qty * p.pack === 1 ? "" : "s")
                 : "Sold out"}
             </span>
@@ -244,7 +250,7 @@ export function Listing({
             issue your offer. Includes goods and international delivery. We
             confirm duties, local delivery and the final price before payment.
           </small>
-          {!!row.stock &&
+          {row.stock >= minimum &&
             checkout(
               <>
                 <input type="hidden" name="quantity" value={qty} />
@@ -270,9 +276,9 @@ export function Listing({
                   />
                 </label>
               </>,
-              qty < 1,
+              qty < minimum || qty > row.stock,
               "&qty=" +
-                Math.max(1, qty) +
+                Math.max(minimum, qty) +
                 "&mode=" +
                 (selected?.mode ?? preferred),
             )}

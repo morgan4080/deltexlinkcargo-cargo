@@ -548,6 +548,66 @@ const a = user("alice"),
     });
     await submit(c, "payment", { id: mixOrder.id, version: 5, ...receipt });
     await submit(a, "next", { id: mixOrder.id, version: 6 });
+    const changes = {
+      id: catalogId,
+      version: 1,
+      name: "Updated mix",
+      category: "Drinks",
+      manufacturer: "Maker",
+      description: "A mixed case",
+      longDescription: "Mix two flavours",
+      active: "on",
+      sale: "wholesale",
+      moq: 12,
+      wholesale0sea: 40,
+      wholesale0air: 50,
+      wholesale1sea: 44,
+      wholesale1air: 52,
+    };
+    await assert.rejects(submit(c, "catalogue-edit", changes));
+    await assert.rejects(submit(o, "catalogue-edit", changes));
+    await submit(a, "catalogue-edit", changes);
+    await assert.rejects(submit(a, "catalogue-edit", changes));
+    await assert.rejects(
+      submit(c, "buy", {
+        ...mixBuy,
+        version: 2,
+        quantity: 11,
+        mix: JSON.stringify({ a: 6, b: 5 }),
+      }),
+    );
+    await submit(c, "buy", {
+      ...mixBuy,
+      version: 2,
+      quantity: 12,
+      mix: JSON.stringify({ a: 6, b: 6 }),
+    });
+    await submit(a, "catalogue-edit", {
+      ...changes,
+      version: 2,
+      sale: "single",
+      retail0sea: 50,
+      retail0air: 60,
+      retail1sea: 55,
+      retail1air: 62,
+    });
+    const updatedCatalog = (
+      await db().query("SELECT data FROM freight.products WHERE id=$1", [
+        catalogId,
+      ])
+    ).rows[0].data.catalogue;
+    assert.equal(quoteMix(updatedCatalog, { a: 55 }, "Sea").total, 2750);
+    assert.deepEqual(
+      (
+        await db().query(
+          "SELECT data FROM freight.orders WHERE data#>>'{product,id}'=$1",
+          [catalogId],
+        )
+      ).rows
+        .map((r) => r.data.product.kes.total)
+        .sort((x, y) => x - y),
+      [612, 6510],
+    );
     assert.equal(
       (
         await db().query("SELECT stock FROM freight.products WHERE id=$1", [

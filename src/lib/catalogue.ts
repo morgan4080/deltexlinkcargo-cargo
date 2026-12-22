@@ -24,7 +24,17 @@ export type Catalogue = {
   variants: Variant[];
   staffOnly?: boolean;
   minimum?: number;
+  edited?: boolean;
+  sale?: "single" | "wholesale" | "tiered" | "request";
 };
+export function pricingRule(c: Catalogue) {
+  const stock = c.stockType ?? c.furniture;
+  const sale =
+    c.sale ??
+    (stock ? "request" : c.variants[0]?.retail ? "tiered" : "wholesale");
+  const threshold = c.minimum ?? (stock ? 2 : 51);
+  return { sale, threshold, minimum: sale === "wholesale" ? threshold : 1 };
+}
 export type Mix = Record<string, number>;
 export function quoteMix(c: Catalogue, quantities: Mix, mode: "Sea" | "Air") {
   if (
@@ -39,7 +49,12 @@ export function quoteMix(c: Catalogue, quantities: Mix, mode: "Sea" | "Air") {
   const quantity = entries.reduce((sum, [, n]) => sum + n, 0);
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000)
     return;
-  const tier = quantity > 50 ? "wholesale" : "retail";
+  const { sale, threshold, minimum } = pricingRule(c);
+  if (quantity < minimum || sale === "request") return;
+  const tier =
+    sale === "wholesale" || (sale === "tiered" && quantity >= threshold)
+      ? "wholesale"
+      : "retail";
   let cents = 0;
   const lines = [];
   for (const [code, n] of entries) {

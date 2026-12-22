@@ -26,7 +26,7 @@ export function FxManager() {
     });
   }
   return (
-    <details className="sheet fx-panel" id="fx">
+    <details open className="sheet fx-panel" id="fx">
       <summary>Exchange rates · KES base</summary>
       <p>
         Enter Kenyan shillings per one unit of foreign currency. New quotes and

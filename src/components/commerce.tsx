@@ -4,7 +4,7 @@ import { useShipment } from "./shipment";
 import { Furniture } from "./furniture";
 import { CatalogueProduct } from "./catalogue";
 import { Listing } from "./listing";
-import { FxManager } from "./fx-manager";
+import { pricingRule } from "@/lib/catalogue";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -127,7 +127,7 @@ function Select({
     </label>
   );
 }
-function Amount({
+export function Amount({
   name,
   label,
   value,
@@ -532,7 +532,7 @@ export function Shop({
         : Listing;
     return (
       <Detail
-        key={row.id}
+        key={row.id + row.version}
         row={row}
         others={items.filter(
           (i) =>
@@ -549,7 +549,7 @@ export function Shop({
               action="buy"
               row={row}
               label={
-                row.data.catalogue?.stockType
+                row.data.catalogue?.stockType && !row.data.price
                   ? "Request a price"
                   : "Request sourcing quote"
               }
@@ -566,7 +566,16 @@ export function Shop({
   const matched = items.filter((row) => {
     const p = row.data;
     return (
-      (filter === "All" || p.kind === filter) &&
+      (filter === "All" ||
+        (filter === "Wholesale"
+          ? p.catalogue
+            ? ["tiered", "wholesale"].includes(pricingRule(p.catalogue).sale)
+            : (p.moq ?? 1) > 1
+          : p.kind === filter &&
+            (filter !== "Single" ||
+              (p.catalogue
+                ? pricingRule(p.catalogue).sale !== "wholesale"
+                : (p.moq ?? 1) === 1)))) &&
       (
         (p.origin === "China" ? "China" : "UK United Kingdom") +
         " " +
@@ -646,10 +655,14 @@ export function Shop({
             {list.length} {list.length === 1 ? "product" : "products"}
           </strong>
           <div>
-            {(items.some((i) => i.data.kind === "Pallet")
-              ? ["All", "Single", "Pallet"]
-              : []
-            ).map((k) => (
+            {[
+              "All",
+              "Single",
+              ...(items.some((i) => i.data.kind === "Pallet")
+                ? ["Pallet"]
+                : []),
+              "Wholesale",
+            ].map((k) => (
               <button
                 key={k}
                 aria-pressed={filter === k}
@@ -659,7 +672,9 @@ export function Shop({
                   ? "Single items"
                   : k === "Pallet"
                     ? "Bulk lots"
-                    : "All products"}
+                    : k === "Wholesale"
+                      ? "Wholesale"
+                      : "All products"}
               </button>
             ))}
           </div>
@@ -709,9 +724,25 @@ export function Shop({
                     <h2>{p.name}</h2>
                   </Link>
                   <p className="listing-description">{p.description}</p>
-                  <strong>Price on request</strong>
+                  <strong>
+                    {p.price
+                      ? format(p.price, "KES") +
+                        (whole ? " / parcel" : " / unit")
+                      : "Price on request"}
+                  </strong>
+                  {pricingRule(p.catalogue).minimum > 1 && (
+                    <small>
+                      Wholesale · Minimum {pricingRule(p.catalogue).minimum}
+                    </small>
+                  )}
                   <small>
-                    {!row.stock
+                    {!row.stock ||
+                    (!whole &&
+                      !options.some(
+                        (v) =>
+                          (v.remaining ?? 0) >=
+                          pricingRule(p.catalogue!).minimum,
+                      ))
                       ? "Currently unavailable"
                       : whole
                         ? "One complete lot"
@@ -742,6 +773,7 @@ export function Shop({
             }
             if (p.catalogue) {
               const vs = p.catalogue.variants;
+              const { sale, threshold } = pricingRule(p.catalogue);
               return (
                 <article key={row.id} className="sheet catalogue">
                   <Link href={listingPath(row.id)} prefetch={false}>
@@ -751,9 +783,11 @@ export function Shop({
                   <p className="listing-description">{p.description}</p>
                   <strong>From {format(p.price, "KES")} / unit</strong>
                   <small>
-                    {vs[0].retail
-                      ? "Retail · Wholesale from 51"
-                      : "Wholesale · 51 units minimum"}{" "}
+                    {sale === "single"
+                      ? "Single item"
+                      : sale === "tiered"
+                        ? "Retail · Wholesale from " + threshold
+                        : "Wholesale · " + threshold + " units minimum"}{" "}
                     · Sea freight included
                   </small>
                   <Link prefetch={false} href={listingPath(row.id)}>
@@ -781,7 +815,8 @@ export function Shop({
                 <Link href={listingPath(row.id)}>
                   View details &amp; delivery →
                 </Link>
-                {!row.stock ? (
+                {(p.moq ?? 1) > 1 && <small>Wholesale · Minimum {p.moq}</small>}
+                {row.stock < (p.moq ?? 1) ? (
                   <p>Sold out</p>
                 ) : !customer ? (
                   <SignIn page={listingPath(row.id).slice(1)} />
@@ -791,7 +826,8 @@ export function Shop({
                       <Amount
                         name="quantity"
                         label={p.kind === "Pallet" ? "Pallets" : "Quantity"}
-                        value={1}
+                        min={p.moq ?? 1}
+                        value={p.moq ?? 1}
                       />
                       <Mode />
                     </div>
@@ -844,6 +880,7 @@ function ProductFields({
   const currency = productCurrency({ origin });
   const [kind, change] = useState(p?.kind ?? "Single");
   const bulk = kind === "Pallet";
+  const [wholesale, setWholesale] = useState((p?.moq ?? 1) > 1);
   const [basis, choose] = useState(p?.purchaseBasis ?? (bulk ? "lot" : "item"));
   return (
     <>
@@ -893,6 +930,24 @@ function ProductFields({
           <option value="Pallet">Bulk pallet</option>
         </select>
       </label>
+      <label>
+        Pricing
+        <select
+          value={wholesale ? "wholesale" : "single"}
+          onChange={(e) => setWholesale(e.target.value === "wholesale")}
+        >
+          <option value="single">{bulk ? "Single lot" : "Single item"}</option>
+          <option value="wholesale">Wholesale</option>
+        </select>
+      </label>
+      {wholesale && (
+        <Amount
+          name="moq"
+          label={"Minimum order (" + (bulk ? "lots" : "items") + ")"}
+          min={2}
+          value={p?.moq ?? 2}
+        />
+      )}
       {bulk ? (
         <Amount
           name="pack"
@@ -972,11 +1027,15 @@ function ProductFields({
     </>
   );
 }
-function Editor({
+export function Editor({
   product,
   method,
   type,
+  inline,
+  onSaved,
 }: {
+  inline?: boolean;
+  onSaved?: () => void;
   product?: Item;
   method?: Payment;
   type: "product" | "method";
@@ -987,17 +1046,20 @@ function Editor({
     m = method?.data,
     row = product ?? method;
   return (
-    <details className="sheet">
-      <summary>
+    <details className={inline ? "inline-edit" : "sheet"} open={inline}>
+      <summary hidden={inline}>
         {row
           ? row.data.name + " · " + (row.active ? "Active" : "Inactive")
           : type === "product"
-            ? "+ Add product"
+            ? "Add product"
             : "+ Add payment method"}
       </summary>
       <Save
         disabled={busy}
-        onSave={() => reset((v) => v + 1)}
+        onSave={() => {
+          reset((v) => v + 1);
+          onSaved?.();
+        }}
         row={row}
         action={type}
         label="Save changes"
@@ -1083,93 +1145,6 @@ function Editor({
     </details>
   );
 }
-export function Manage({
-  items,
-  methods,
-}: {
-  items: Item[];
-  methods: Payment[];
-}) {
-  return (
-    <div className="shop-admin">
-      <FxManager />
-      <section>
-        <h2>Product listings</h2>
-        <p>Use one unit for a single item or the number of units per pallet.</p>
-        <Editor type="product" />
-        {items.map((p) =>
-          p.data.catalogue ? (
-            <details className="sheet" key={p.id + p.version}>
-              <summary>
-                {p.data.name} · {p.data.catalogue.variants.length} options ·{" "}
-                {p.active ? "Published" : "Staff only"}
-              </summary>
-              {p.data.catalogue.staffOnly ? (
-                <p>
-                  Staff reference only · Air ·{" "}
-                  {p.data.catalogue.minimum
-                    ? "Minimum " + p.data.catalogue.minimum + " tins"
-                    : "Minimum order unspecified"}
-                </p>
-              ) : (
-                <Save action="catalogue-status" row={p} label="Save visibility">
-                  <label>
-                    <input
-                      type="checkbox"
-                      name="active"
-                      defaultChecked={p.active}
-                    />{" "}
-                    Publish listing
-                  </label>
-                </Save>
-              )}
-              {p.data.catalogue.variants.map((v) => (
-                <div key={v.code} className="source-item">
-                  <strong>{v.label}</strong>
-                  {p.data.catalogue?.stockType ? (
-                    <p>
-                      {v.code} · {v.remaining} of {v.quantity} remaining · Price
-                      on request
-                    </p>
-                  ) : v.air ? (
-                    <p>
-                      KES {v.air} per tin · KES {v.casePrice} per six tins
-                    </p>
-                  ) : (
-                    <p>
-                      KES · Sea / Air ·{" "}
-                      {v.retail && "Retail " + v.retail.join(" / ") + " · "}
-                      Wholesale {v.wholesale?.join(" / ")}
-                    </p>
-                  )}
-                  {v.source && (
-                    <a
-                      href={v.source}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Manufacturer ↗
-                    </a>
-                  )}
-                </div>
-              ))}
-            </details>
-          ) : (
-            <Editor key={p.id + p.version} type="product" product={p} />
-          ),
-        )}
-      </section>
-      <section>
-        <h2>Payment methods</h2>
-        <p>Verify details before enabling. Payments are reconciled manually.</p>
-        <Editor type="method" />
-        {methods.map((m) => (
-          <Editor key={m.id + m.version} type="method" method={m} />
-        ))}
-      </section>
-    </div>
-  );
-}
 export function Orders({
   orders,
   methods,
@@ -1204,7 +1179,7 @@ export function Orders({
   return (
     <section className="order-list">
       <div className="shop-tools">
-        <Link href="/sourcing">Source a product ↗</Link>
+        {!staff && <Link href="/sourcing">Source a product ↗</Link>}
         <input
           type="search"
           placeholder="Search orders"

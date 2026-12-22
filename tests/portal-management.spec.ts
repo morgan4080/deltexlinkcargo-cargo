@@ -1,0 +1,73 @@
+import { test, expect, type Page } from "@playwright/test";
+import { parseEnv } from "node:util";
+import { readFileSync } from "node:fs";
+
+test.skip(
+  process.env.TEST_PORTALS !== "1",
+  "Requires local staff and customer accounts and a populated catalogue.",
+);
+test.use({ trace: "off" });
+async function login(page: Page, role: "STAFF" | "CUSTOMER") {
+  const env = parseEnv(readFileSync(".env.portal-development", "utf8"));
+  await page.goto(role === "STAFF" ? "/login?area=staff" : "/login");
+  await page
+    .locator("input[name=identifier]:visible")
+    .fill(env[role + "_EMAIL"]!);
+  await page
+    .locator("input[name=password]:visible")
+    .fill(env[role + "_PASSWORD"]!);
+  await page.getByRole("button", { name: /Sign in/ }).click();
+  await page.waitForURL("**/" + (role === "STAFF" ? "staff" : "portal"));
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  return page.locator("#workspace-menu:visible");
+}
+test("Administrator browses, filters and opens pricing without altering inventory", async ({
+  page,
+}) => {
+  const menu = await login(page, "STAFF");
+  await expect(menu.getByText("Payment settings")).toBeVisible();
+  await menu.getByText("Product listings").click();
+  const rows = page.locator(".product-row:visible");
+  await expect(rows).toHaveCount(15);
+  await page.getByRole("link", { name: "Page 2", exact: true }).click();
+  await expect(page.locator(".activity-heading")).toContainText("16–");
+  const toggle = page.getByLabel("More filters");
+  if (await toggle.isVisible()) await toggle.check();
+  const filters = page.locator(".catalogue-filters");
+  await filters.getByLabel("Category").selectOption({ label: "Home" });
+  await filters.getByLabel("Min KES").fill("1");
+  await filters.getByLabel("Max KES").fill("99999");
+  await filters.getByRole("button").click();
+  await expect(page).toHaveURL(/category=Home/);
+  await expect(rows.first()).toContainText("Home");
+  await rows.first().getByRole("button").click();
+  await page.locator("select[name=sale]").selectOption("wholesale");
+  await expect(page.locator("input[name=moq]")).toBeVisible();
+  await expect(page.locator("input[name=wholesale0air]")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  await page
+    .getByRole("navigation", { name: "Management" })
+    .getByText("Payment settings")
+    .click();
+  await expect(page.locator(".payment-settings")).toBeVisible();
+  await expect(rows).toHaveCount(0);
+});
+test("Customer navigates personal views and cannot access management", async ({
+  page,
+}) => {
+  const menu = await login(page, "CUSTOMER");
+  await expect(menu.getByText("Product listings")).toHaveCount(0);
+  for (const name of ["Notifications", "Payments", "Quotations", "Orders"]) {
+    await menu.getByText(name, { exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name, exact: true, level: 1 }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  }
+  await page.goto("/manage/products");
+  await expect(page).toHaveURL(/\/portal$/);
+});

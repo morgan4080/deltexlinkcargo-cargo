@@ -24,6 +24,7 @@ export const productSchema = z
     category: z.string().trim().max(60).optional(),
     manufacturer: z.string().trim().max(80).optional(),
     kind: z.enum(["Single", "Pallet"]),
+    moq: count.min(2).optional(),
     price: amount,
     purchasePrice: amount,
     purchaseBasis: z.enum(["item", "lot"]),

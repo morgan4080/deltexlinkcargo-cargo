@@ -2,7 +2,7 @@ import "server-only";
 import { siteOrigin, type Site } from "./site";
 import type { PoolClient } from "pg";
 import type { OrderData } from "./commerce";
-import { quoteMix } from "./catalogue";
+import { quoteMix, pricingRule } from "./catalogue";
 import { lanes, settleKes } from "./pricing-store";
 import { estimates, productCurrency } from "./pricing";
 import { z } from "zod";
@@ -180,6 +180,76 @@ export async function saveCommerce(
     const version = id
       ? z.coerce.number().int().positive().parse(fields.version)
       : 0;
+    if (action === "catalogue-edit") {
+      requireAccess(admin);
+      const row = (
+        await sql.query<Item>(
+          "SELECT * FROM freight.products WHERE id=$1 AND version=$2 AND data ? 'catalogue' FOR UPDATE",
+          [id, version],
+        )
+      ).rows[0];
+      check(row, "This listing has changed. Reload before editing.");
+      const p = row.data,
+        c = p.catalogue!;
+      const stock = c.stockType ?? c.furniture;
+      const pricing = z.coerce.number().positive().max(1e8).multipleOf(0.01);
+      const text = (key: string, n: number) =>
+        z.string().trim().min(1).max(n).parse(fields[key]);
+      p.name = text("name", 160);
+      p.description = text("description", 900);
+      p.longDescription = text("longDescription", 5000);
+      c.edited = true;
+      c.section = p.category = text("category", 80);
+      c.brand = p.manufacturer = text("manufacturer", 100);
+      if (c.staffOnly) {
+        for (const [i, v] of c.variants.entries()) {
+          v.air = pricing.parse(fields["air" + i]);
+          v.casePrice = pricing.parse(fields["case" + i]);
+        }
+        p.price = Math.min(...c.variants.map((v) => v.air!));
+      } else {
+        const sale = z
+          .enum(["single", "wholesale", "tiered", "request"])
+          .parse(fields.sale);
+        check(
+          stock
+            ? sale !== "tiered" && (stock !== "parcel" || sale !== "wholesale")
+            : sale !== "request",
+          "Invalid sale type for this listing.",
+        );
+        c.sale = sale;
+        c.minimum =
+          sale === "tiered" || sale === "wholesale"
+            ? z.coerce.number().int().min(2).max(10000).parse(fields.moq)
+            : undefined;
+        if (stock) {
+          if (sale === "request") Reflect.deleteProperty(p, "price");
+          else p.price = pricing.parse(fields.price);
+        } else {
+          for (const [i, v] of c.variants.entries()) {
+            for (const t of ["retail", "wholesale"] as const) {
+              if (t === "retail" ? sale === "wholesale" : sale === "single")
+                continue;
+              v[t] = [
+                pricing.parse(fields[t + i + "sea"]),
+                pricing.parse(fields[t + i + "air"]),
+              ];
+            }
+          }
+          p.price = Math.min(
+            ...c.variants.map(
+              (v) => v[sale === "wholesale" ? "wholesale" : "retail"]![0],
+            ),
+          );
+        }
+      }
+      const active = !c.staffOnly && fields.active === "on";
+      await sql.query(
+        "UPDATE freight.products SET active=$1,data=$2,version=version+1 WHERE id=$3",
+        [active, p, id],
+      );
+      return "Listing updated.";
+    }
     if (action === "catalogue-status") {
       requireAccess(admin);
       const result = await sql.query(
@@ -247,6 +317,10 @@ export async function saveCommerce(
         ).rows[0];
         check(item, "Listing changed or unavailable. Refresh the marketplace.");
         const p = item.data;
+        const minimum = p.catalogue
+          ? pricingRule(p.catalogue).minimum
+          : (p.moq ?? 1);
+        check(quantity >= minimum, "Minimum order is " + minimum + " units.");
         if (p.catalogue?.stockType || p.catalogue?.furniture) {
           const whole =
             (p.catalogue.stockType ?? p.catalogue.furniture) === "parcel";
@@ -284,6 +358,16 @@ export async function saveCommerce(
             product: {
               id: item.id,
               stockCode: code,
+              ...(p.price
+                ? {
+                    subtotal: (Math.round(p.price * 100) * quantity) / 100,
+                    kes: {
+                      goods: (Math.round(p.price * 100) * quantity) / 100,
+                      total: (Math.round(p.price * 100) * quantity) / 100,
+                      currency: "KES",
+                    },
+                  }
+                : {}),
               lotId: p.catalogue.lotId ?? "halifax",
               pack: p.pack,
               quantity,

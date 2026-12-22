@@ -516,7 +516,7 @@ try {
     const id =
       hex.slice(0, 12) + "5" + hex.slice(13, 16) + "8" + hex.slice(17, 32);
     await db.query(
-      "INSERT INTO freight.products AS p (id,data,active,stock) VALUES($1,$2,$3,0) ON CONFLICT(id) DO UPDATE SET data=excluded.data,version=p.version+1 WHERE p.data ? 'catalogue' AND p.data IS DISTINCT FROM excluded.data",
+      "INSERT INTO freight.products AS p (id,data,active,stock) VALUES($1,$2,$3,0) ON CONFLICT(id) DO UPDATE SET data=excluded.data,version=p.version+1 WHERE p.data ? 'catalogue' AND p.data#>>'{catalogue,edited}' IS DISTINCT FROM 'true' AND p.data IS DISTINCT FROM excluded.data",
       [id, p, !p.catalogue.staffOnly],
     );
   }

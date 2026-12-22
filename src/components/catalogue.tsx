@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { type Item } from "@/lib/commerce";
 import { money } from "@/lib/freight";
-import { packDetails, quoteMix, type Mix } from "@/lib/catalogue";
+import { pricingRule, packDetails, quoteMix, type Mix } from "@/lib/catalogue";
 import { ProductGallery } from "./product-gallery";
 import { useShipment } from "./shipment";
 
@@ -23,6 +23,7 @@ export function CatalogueProduct({
   const p = row.data,
     c = p.catalogue!,
     options = c.variants;
+  const { sale, threshold, minimum } = pricingRule(c);
   const params = useSearchParams();
   const [mode, choose] = useState<"Air" | "Sea">(
     params.get("mode") === "Air" ? "Air" : "Sea",
@@ -46,9 +47,7 @@ export function CatalogueProduct({
       )
         initial[code] = +q;
     }
-    return Object.keys(initial).length
-      ? initial
-      : { [focus.code]: focus.retail ? 1 : 51 };
+    return Object.keys(initial).length ? initial : { [focus.code]: minimum };
   });
   const quantities = Object.fromEntries(
     Object.entries(amounts).filter(([, n]) => n > 0),
@@ -62,7 +61,10 @@ export function CatalogueProduct({
     Object.entries(quantities)
       .map(([code, n]) => code + ":" + n)
       .join(",");
-  const tier = total > 50 || !focus.retail ? "wholesale" : "retail";
+  const tier =
+    sale === "wholesale" || (sale === "tiered" && total >= threshold)
+      ? "wholesale"
+      : "retail";
   const update = (code: string, n: number) =>
     set({ ...amounts, [code]: Math.max(0, Math.min(10000, Math.floor(n))) });
   const price = (sum: number) => format(sum, "KES");
@@ -97,22 +99,28 @@ export function CatalogueProduct({
                   <dd>{v}</dd>
                 </div>
               ))}
-              {focus.retail && (
+              {sale !== "wholesale" && focus.retail && (
                 <div>
-                  <dt>Retail · 1–50 units</dt>
+                  <dt>
+                    {sale === "tiered"
+                      ? "Retail · 1–" + (threshold - 1) + " units"
+                      : "Single item"}
+                  </dt>
                   <dd>
                     {money(focus.retail[0], "KES")} sea ·{" "}
                     {money(focus.retail[1], "KES")} air
                   </dd>
                 </div>
               )}
-              <div>
-                <dt>Wholesale · 51+ units</dt>
-                <dd>
-                  {money(focus.wholesale![0], "KES")} sea ·{" "}
-                  {money(focus.wholesale![1], "KES")} air
-                </dd>
-              </div>
+              {sale !== "single" && (
+                <div>
+                  <dt>Wholesale · {threshold}+ units</dt>
+                  <dd>
+                    {money(focus.wholesale![0], "KES")} sea ·{" "}
+                    {money(focus.wholesale![1], "KES")} air
+                  </dd>
+                </div>
+              )}
             </dl>
             <p>{p.longDescription}</p>
             {focus.source && (
@@ -125,7 +133,11 @@ export function CatalogueProduct({
         <div className="product-info">
           <div className="tag">
             UK to Kenya ·{" "}
-            {focus.retail ? "Retail & wholesale" : "Wholesale only"}
+            {sale === "single"
+              ? "Single item"
+              : sale === "tiered"
+                ? "Retail & wholesale"
+                : "Wholesale only"}
           </div>
           <h1>{p.name}</h1>
           <div className="product-price">
@@ -133,10 +145,17 @@ export function CatalogueProduct({
             <small>per unit · {tier}</small>
           </div>
           <p>
-            {focus.retail
-              ? "Retail for 1–50 units. Wholesale from 51."
-              : "Minimum order of 51 units."}{" "}
+            {sale === "single"
+              ? "Available individually."
+              : sale === "tiered"
+                ? "Retail for 1–" +
+                  (threshold - 1) +
+                  " units. Wholesale from " +
+                  threshold +
+                  "."
+                : "Minimum order of " + minimum + " units."}{" "}
             {options.length > 1 &&
+              sale !== "single" &&
               "Mix variants of this product to reach the threshold."}
           </p>
           <label>
@@ -243,9 +262,7 @@ export function CatalogueProduct({
             </div>
           </div>
           {!result && (
-            <p role="alert">
-              Choose between {focus.retail ? 1 : 51} and 10,000 units.
-            </p>
+            <p role="alert">Choose between {minimum} and 10,000 units.</p>
           )}
           <small>
             {currency !== "KES" && "Display conversions are indicative. "}We

@@ -20,6 +20,9 @@ export async function submitCommerce(form: FormData) {
       "/orders",
       "/marketplace",
       "/manage",
+      "/manage/products",
+      "/manage/payments",
+      "/manage/fx",
       "/portal",
       "/staff",
     ])

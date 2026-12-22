@@ -1,12 +1,12 @@
-import { FadingBar } from "@/components/fading-bar";
+import { PortalMenu } from "@/components/portal-menu";
+import { roleFor } from "@/lib/operations";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Brand, Icon } from "@/components/icon";
+import { Icon } from "@/components/icon";
 import { BackgroundRipple } from "@/components/background-ripple";
 import { workspace } from "@/lib/access";
 import { getProfile } from "@/lib/profile";
-import { signOut } from "../login/actions";
 import { ProfileForm } from "./profile-form";
 import "../workspace.css";
 import "./settings.css";
@@ -28,18 +28,14 @@ async function Settings() {
       </div>
     );
   const staff = user.role === "staff";
+  const role = await roleFor(user);
   return (
     <>
-      <FadingBar className="workspace-top">
-        <div className="workspace-width">
-          <Brand />
-          <form action={signOut}>
-            <button>
-              Sign out <Icon name="diagonal" />
-            </button>
-          </form>
-        </div>
-      </FadingBar>
+      <PortalMenu
+        staff={staff}
+        role={role}
+        username={data.name || user.username}
+      />
       <div className="workspace-hero hero">
         <BackgroundRipple />
         <div className="workspace-width">

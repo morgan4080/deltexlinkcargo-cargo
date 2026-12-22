@@ -1,0 +1,251 @@
+import Link from "next/link";
+import { redirect, notFound } from "next/navigation";
+import { workspace } from "@/lib/access";
+import { roleFor, db } from "@/lib/operations";
+import { getProfile } from "@/lib/profile";
+import type { Order, Payment } from "@/lib/commerce";
+import { Orders, Editor } from "./commerce";
+import { PortalMenu } from "./portal-menu";
+import { FxManager } from "./fx-manager";
+import { Inventory } from "./inventory";
+import "@/app/workspace.css";
+import "@/app/commerce.css";
+import "@/app/management.css";
+export type Query = Record<string, string | string[] | undefined>;
+const tools = [
+  [
+    "products",
+    "Product listings",
+    "Find products, edit details and set selling prices and minimum quantities.",
+  ],
+  [
+    "payments",
+    "Payment settings",
+    "Manage bank accounts and payment methods available to customers.",
+  ],
+  ["fx", "Exchange rates", "Set the currency conversions used for new offers."],
+];
+const views = [
+  ["orders", "Orders"],
+  ["quotations", "Quotations"],
+  ["payments", "Payments"],
+  ["notifications", "Notifications"],
+];
+async function Settings({ section, query }: { section: string; query: Query }) {
+  if (section === "manage")
+    return (
+      <div className="manage-tiles">
+        {tools.map(([path, name, description], index) => (
+          <Link className="sheet" href={"/manage/" + path} key={path}>
+            <span>0{index + 1} ↗</span>
+            <h2>{name}</h2>
+            <p>{description}</p>
+          </Link>
+        ))}
+      </div>
+    );
+  if (section === "products") return <Inventory query={query} />;
+  if (section === "fx") return <FxManager />;
+  if (section !== "payments") notFound();
+  const { rows } = await db().query<Payment>(
+    "SELECT * FROM freight.payment_methods ORDER BY active DESC,data->>'name'",
+  );
+  return (
+    <section className="payment-settings">
+      <p>
+        Only enabled methods matching the offer currency appear at payment.
+        Verify every change with the account owner.
+      </p>
+      <Editor type="method" />
+      {rows.map((m) => (
+        <Editor key={m.id + m.version} type="method" method={m} />
+      ))}
+    </section>
+  );
+}
+async function History({
+  owner,
+  staff,
+  admin,
+  view,
+}: {
+  owner: string;
+  staff: boolean;
+  admin: boolean;
+  view: string;
+}) {
+  const { rows } = await db().query<Order>(
+    "SELECT o.id,o.version,o.data,i.username AS customer FROM freight.orders o LEFT JOIN freight.identities i ON i.account=o.owner WHERE o.owner=$1 OR $2 ORDER BY updated DESC",
+    [owner, staff],
+  );
+  if (view === "notifications") {
+    const events = rows
+      .flatMap(({ id, data }) =>
+        data.history.map((h) => ({ ...h, id, name: data.items[0]?.name })),
+      )
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    return (
+      <section className="sheet">
+        <div className="activity-heading">
+          <h2>Order updates</h2>
+          <Link href="/account">Notification preferences ↗</Link>
+        </div>
+        {events.length === 0 && (
+          <p>Your sourcing and payment updates will appear here.</p>
+        )}
+        {events.map((e, i) => (
+          <Link key={i} className="event-line" href={"/orders#order-" + e.id}>
+            <div>
+              <small>
+                {e.id.slice(0, 8).toUpperCase()} · {e.name}
+              </small>
+              <strong>{e.status}</strong>
+              {e.note && <p>{e.note}</p>}
+            </div>
+            <small>
+              {new Date(e.at).toISOString().slice(0, 16).replace("T", " ")} UTC
+              ↗
+            </small>
+          </Link>
+        ))}
+      </section>
+    );
+  }
+  const orders = rows.filter(({ data: d }) =>
+    view === "quotations"
+      ? !!d.offer
+      : view === "payments"
+        ? !!d.receipt || d.status === "Awaiting payment"
+        : true,
+  );
+  const currencies = orders
+    .filter((o) => o.data.status === "Awaiting payment")
+    .map((o) => o.data.offer?.currency);
+  const methods =
+    staff || !currencies.length
+      ? []
+      : (
+          await db().query<Payment>(
+            "SELECT * FROM freight.payment_methods WHERE active AND data->>'currency'=ANY($1::text[])",
+            [currencies],
+          )
+        ).rows;
+  if (!orders.length && view !== "orders")
+    return (
+      <section className="sheet">
+        <h2>No {view} yet</h2>
+        <p>
+          {view === "payments"
+            ? "Accept an offer to see payment instructions here."
+            : "Your offers will appear here when the team issues a quotation."}
+        </p>
+        <Link href="/orders">View orders →</Link>
+      </section>
+    );
+  return (
+    <Orders
+      key={view}
+      orders={orders}
+      methods={methods}
+      staff={staff}
+      admin={admin}
+    />
+  );
+}
+export async function PortalCommerce({
+  section,
+  searchParams,
+}: {
+  section: string;
+  searchParams: Promise<Query>;
+}) {
+  const management = section !== "orders";
+  const account = await workspace();
+  if (!account)
+    redirect(management ? "/login?area=staff" : "/login?next=orders");
+  const role = await roleFor(account),
+    staff = account.role === "staff",
+    admin = role === "administrator";
+  if (management && !admin) redirect(staff ? "/staff" : "/portal");
+  if (!management && staff && !admin && role !== "operations")
+    redirect("/staff");
+  const query = await searchParams,
+    profile = await getProfile(account);
+  const view = !staff
+    ? (views.find(([key]) => key === query.view) ?? views[0])
+    : views[0];
+  const title = management
+    ? (tools.find(([path]) => path === section)?.[1] ?? "Manage marketplace")
+    : staff
+      ? "Manage orders"
+      : view[1];
+  return (
+    <main
+      className="workspace portal-commerce"
+      data-tone={staff ? "air" : "sea"}
+    >
+      <PortalMenu
+        staff={staff}
+        username={profile.name || account.username}
+        role={role}
+      />
+      <section className="workspace-hero hero">
+        <div className="workspace-width">
+          <div>
+            <div className="tag">
+              {staff ? "Staff workspace" : "Customer portal"}
+            </div>
+            <h1>{title}</h1>
+          </div>
+          <div className="workspace-actions">
+            <Link href={management ? "/staff" : "/marketplace"}>
+              {management ? "Staff overview" : "Marketplace"} ↗
+            </Link>
+          </div>
+        </div>
+      </section>
+      <div className="commerce workspace-width">
+        {management ? (
+          <>
+            <nav className="shop-nav" aria-label="Management">
+              {[["", "Manage"], ...tools].map(([path, label]) => (
+                <Link
+                  aria-current={
+                    (path || "manage") === section ? "page" : undefined
+                  }
+                  key={path}
+                  href={path ? "/manage/" + path : "/manage"}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <Settings section={section} query={query} />
+          </>
+        ) : (
+          <>
+            {!staff && (
+              <nav className="shop-nav" aria-label="Customer sections">
+                {views.map(([key, label]) => (
+                  <Link
+                    aria-current={view[0] === key ? "page" : undefined}
+                    key={key}
+                    href={key === "orders" ? "/orders" : "/orders?view=" + key}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <History
+              owner={account.accountId}
+              admin={admin}
+              staff={staff}
+              view={view[0]}
+            />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

@@ -1,5 +1,7 @@
 "use client";
 import { ProductGallery } from "./product-gallery";
+import { pricingRule } from "@/lib/catalogue";
+import { useShipment } from "./shipment";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -27,6 +29,8 @@ export function Furniture({
   const dunelm = c.lotId === "dunelm";
   const taps = c.lotId === "kitchen-taps";
   const pairs = taps && c.brand === "Lamona";
+  const { format } = useShipment();
+  const { minimum } = pricingRule(c);
   const variants = c.variants;
   const singleModel = variants.length === 1 && !!c.specifications;
   const [code, select] = useState(params.get("variant"));
@@ -40,7 +44,7 @@ export function Furniture({
       ? 1
       : Math.min(
           v.remaining!,
-          Math.max(1, Math.floor(Number(params.get("qty"))) || 1),
+          Math.max(minimum, Math.floor(Number(params.get("qty"))) || 1),
         ),
   );
   const [mode, setMode] = useState(
@@ -56,7 +60,10 @@ export function Furniture({
   const parcel = others.find((i) => i.data.catalogue?.stockType === "parcel");
   const available = lot ? row.stock : v.remaining!;
   const valid =
-    available > 0 && Number.isInteger(qty) && qty >= 1 && qty <= available;
+    available > 0 &&
+    Number.isInteger(qty) &&
+    qty >= minimum &&
+    qty <= available;
   return (
     <div className="product-view furniture">
       <div className="crumb">
@@ -110,7 +117,16 @@ export function Furniture({
                 : v.collection + " · " + v.code}
           </div>
           <h1>{p.name}</h1>
-          <div className="product-price">Price on request</div>
+          <div className="product-price">
+            {p.price
+              ? format(p.price, "KES") +
+                (lot ? " per parcel" : pairs ? " per pair" : " per item")
+              : "Price on request"}
+          </div>
+          {minimum > 1 && <p>Wholesale · Minimum {minimum} units</p>}
+          {p.price && !lot && valid && (
+            <p>Goods subtotal · {format(qty * p.price, "KES")}</p>
+          )}
           <p>
             {taps || singleModel || dunelm
               ? p.description
@@ -162,7 +178,7 @@ export function Furniture({
                   }
                   onClick={() => {
                     select(x.code);
-                    setQty(x.remaining ? 1 : 0);
+                    setQty(Math.min(x.remaining ?? 0, minimum));
                   }}
                 >
                   <Image
@@ -189,7 +205,7 @@ export function Furniture({
               {pairs ? "Quantity in pairs" : "Quantity"} · {available} available
               <input
                 type="number"
-                min="1"
+                min={minimum}
                 max={available}
                 value={qty || ""}
                 disabled={!available}
@@ -208,11 +224,13 @@ export function Furniture({
             We’ll confirm availability, transport options and the delivered
             price in KES before you pay.
           </p>
-          {!available ? (
+          {available < minimum ? (
             <strong>
               {lot
                 ? "The full parcel is currently unavailable. Browse individual pieces below."
-                : "This design is currently unavailable."}
+                : available
+                  ? "Insufficient stock for the wholesale minimum."
+                  : "This design is currently unavailable."}
             </strong>
           ) : valid ? (
             checkout(
@@ -244,7 +262,7 @@ export function Furniture({
             )
           ) : (
             <small role="alert">
-              Enter a whole quantity between 1 and {available}.
+              Enter a whole quantity between {minimum} and {available}.
             </small>
           )}
           {parcel && (
