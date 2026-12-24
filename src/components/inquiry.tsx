@@ -105,7 +105,7 @@ export function Inquiry({ config, draft, save, review }: InquiryProps) {
         <div>
           <Direct config={config} />
           <details>
-            <summary>Office locations and phone numbers</summary>
+            <summary>Warehouse locations and phone numbers</summary>
             <Offices />
           </details>
           <Choice

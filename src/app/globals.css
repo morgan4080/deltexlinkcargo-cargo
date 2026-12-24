@@ -1374,7 +1374,7 @@ dialog a:focus-visible {
 }
 .offices {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 24px 32px;
 }
 footer .offices {
@@ -1382,7 +1382,12 @@ footer .offices {
   padding: 32px 0;
   color: #d9dbf2;
 }
+.offices address span {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .offices address {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   font:

@@ -8,22 +8,38 @@ async function contactInfo(page: Page) {
 test("contact can be opened, reviewed and dismissed", async ({
   page,
 }, info) => {
+  const locations = [
+    {
+      market: "United Kingdom",
+      name: "Hayes",
+      address: "Test depot\n+44 7756 142485",
+    },
+    {
+      market: "Kenya",
+      name: "Nairobi",
+      address: "Test office\n+254 714 076 995",
+    },
+  ];
+  await page.route("**/api/locations", (route) =>
+    route.fulfill({ json: locations }),
+  );
   await page.goto("/");
   if (info.project.name === "mobile") await page.locator("#menu").click();
   await page.getByRole("button", { name: "Contact", exact: true }).click();
   await page.locator("dialog summary").click();
   for (const area of ["dialog", "footer"]) {
     const offices = page.locator(area + " .offices");
-    await expect(offices.locator("address")).toHaveCount(4);
-    const uk = offices.locator("address").filter({ hasText: "UK Warehouse" });
-    await expect(uk).toContainText("JS Windows Betam Road Hayes");
-    await expect(uk).toContainText("UB3 1SR");
-    await expect(uk).toContainText("+44 7756 142485");
-    await expect(uk).not.toContainText("[Your name]");
-    await expect(uk.locator('a[href="tel:+447756142485"]')).toBeVisible();
-    await expect(offices.getByText("China – Guangzhou")).toBeVisible();
+    await expect(offices.locator("address")).toHaveCount(locations.length);
+    await expect(offices).toContainText("Test depot");
+    await expect(offices.locator('a[href="tel:+447756142485"]')).toBeVisible();
     await expect(offices.locator('a[href="tel:+254714076995"]')).toBeVisible();
   }
+  locations[0].address = "Updated depot";
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  for (const area of ["dialog", "footer"])
+    await expect(page.locator(area + " .offices")).toContainText(
+      "Updated depot",
+    );
   await page.getByLabel("How can we help?").fill("Storage requirements");
   await contactInfo(page);
   await page.getByText("Review inquiry").click();

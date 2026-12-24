@@ -396,6 +396,24 @@ const a = user("alice"),
     await act(o, warehouse);
     await act(o, { ...warehouse, market: "Kenya", name: "Test two" });
     const [u, v] = (await loadDesk(o)).warehouses;
+    const {
+      warehouseAddress,
+      publicLocations,
+    } = require("../src/lib/locations.ts");
+    const visible = "Unit 2 · Hayes\n+44 1234 567890";
+    const record = {
+      market: "United Kingdom",
+      name: "Hub",
+      address: warehouseAddress(visible, "Internal code"),
+    };
+    assert.deepEqual(publicLocations([record]), [
+      { ...record, address: visible },
+    ]);
+    assert.equal(
+      publicLocations([{ ...record, address: "Street · Internal code" }])[0]
+        .address,
+      "Street",
+    );
     const editAddress = {
       action: "warehouse-address",
       id: u.id,
@@ -405,6 +423,10 @@ const a = user("alice"),
     await assert.rejects(act(c, editAddress));
     await assert.rejects(act(o, { ...editAddress, address: "  " }));
     await act(o, editAddress);
+    await act(o, {
+      ...editAddress,
+      previous: editAddress.address.replace("\n", "\r\n"),
+    });
     await assert.rejects(act(o, { ...editAddress, address: "Stale update" }));
     assert.equal(
       (await loadDesk(o)).warehouses.find((w) => w.id === u.id).address,

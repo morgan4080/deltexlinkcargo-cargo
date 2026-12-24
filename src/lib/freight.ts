@@ -215,12 +215,14 @@ export const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("warehouse"),
     accepts: z.enum(["Both", "Air", "Sea"]).default("Both"),
     ...warehouseSchema.shape,
+    instructions: z.string().trim().max(600).default(""),
   }),
   z.object({
     action: z.literal("warehouse-address"),
     id: z.uuid(),
     previous: z.string().max(5000),
     address: warehouseSchema.shape.address,
+    instructions: z.string().trim().max(600).default(""),
   }),
   z.object({
     action: z.literal("availability"),

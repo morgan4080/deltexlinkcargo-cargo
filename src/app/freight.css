@@ -476,7 +476,17 @@
   border-radius: 16px;
   padding: 18px;
 }
-.hub-network .desk-fields label:last-child {
+.hub-notes {
+  margin-bottom: 14px;
+}
+.hub-notes summary {
+  font-size: 14px;
+  padding: 6px 0;
+}
+.hub-notes small {
+  white-space: pre-line;
+}
+.hub-network .desk-fields label:has(textarea) {
   grid-column: 1/-1;
 }
 .hub-network select {

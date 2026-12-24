@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { ContactInfo } from "@/lib/content";
+import { LocationProvider } from "./direct";
 import { Icon } from "./icon";
 import { Inquiry, Review, type Submission, type Draft } from "./inquiry";
 
@@ -158,35 +159,37 @@ export function ShipmentProvider({
         open,
       }}
     >
-      {children}
-      <dialog
-        ref={dialog}
-        aria-labelledby="modal-title"
-        onCancel={(e) => {
-          e.preventDefault();
-          if (!busy) open(null);
-        }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget && !busy) open(null);
-        }}
-      >
-        <div className="dialog-inner">
-          <div className="row">
-            <h2 id="modal-title" tabIndex={-1}>
-              {title}
-            </h2>
-            <button
-              className="close"
-              disabled={busy}
-              aria-label="Close dialog"
-              onClick={() => open(null)}
-            >
-              <Icon name="x" />
-            </button>
+      <LocationProvider contactOpen={panel?.kind === "contact"}>
+        {children}
+        <dialog
+          ref={dialog}
+          aria-labelledby="modal-title"
+          onCancel={(e) => {
+            e.preventDefault();
+            if (!busy) open(null);
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) open(null);
+          }}
+        >
+          <div className="dialog-inner">
+            <div className="row">
+              <h2 id="modal-title" tabIndex={-1}>
+                {title}
+              </h2>
+              <button
+                className="close"
+                disabled={busy}
+                aria-label="Close dialog"
+                onClick={() => open(null)}
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+            {contents}
           </div>
-          {contents}
-        </div>
-      </dialog>
+        </dialog>
+      </LocationProvider>
     </Context>
   );
 }

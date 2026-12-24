@@ -9,6 +9,5 @@ export type ContactInfo = {
   phone?: string;
   email?: string;
   aog?: string;
-  address?: string;
   contact: boolean;
 };

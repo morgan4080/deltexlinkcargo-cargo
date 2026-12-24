@@ -83,7 +83,7 @@ test("Warehouse editing is scoped to a location and cancels cleanly", async ({
   const card = page.locator(".hub:visible").filter({ hasText: "Hayes" });
   const original = await card.locator("address").innerText();
   await card.getByRole("button", { name: "Edit address" }).click();
-  const input = card.getByRole("textbox");
+  const input = card.getByRole("textbox", { name: /Public address/ });
   await expect(input).toHaveValue(original);
   await input.fill("Unsaved street");
   await expect(card.locator("output")).toBeHidden();

@@ -4,6 +4,7 @@ import { converted, fxLabel } from "@/lib/pricing";
 import { PortalMenu } from "./portal-menu";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { locationFields } from "@/lib/locations";
 import { markets } from "@/lib/content";
 import {
   offerCurrency,
@@ -85,6 +86,11 @@ function Action({
             setMessage(result);
             if (result.message && ["warehouse", "claim"].includes(kind))
               form.reset();
+            if (
+              result.message &&
+              ["warehouse", "warehouse-address", "availability"].includes(kind)
+            )
+              window.dispatchEvent(new Event("deltex-locations"));
             if (result.message) onSaved?.();
           } catch {
             setMessage({
@@ -114,7 +120,42 @@ function Action({
     </form>
   );
 }
+function AddressFields({ hub }: { hub?: Warehouse }) {
+  const fields = hub ? locationFields(hub) : undefined;
+  return (
+    <>
+      <label>
+        Public address and phone
+        <small>
+          Shown on both websites when active. Put international numbers on their
+          own line.
+        </small>
+        <textarea
+          autoFocus={!!hub}
+          required
+          name="address"
+          defaultValue={fields?.address}
+          rows={4}
+          maxLength={300}
+        />
+      </label>
+      <label>
+        Receiving instructions
+        <small>
+          Used for shipments. Hidden from the footer and contact panel.
+        </small>
+        <textarea
+          name="instructions"
+          defaultValue={fields?.instructions}
+          rows={3}
+          maxLength={600}
+        />
+      </label>
+    </>
+  );
+}
 function WarehouseCard({ hub }: { hub: Warehouse }) {
+  const fields = locationFields(hub);
   const [original, setOriginal] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   return (
@@ -145,21 +186,17 @@ function WarehouseCard({ hub }: { hub: Warehouse }) {
         >
           <input type="hidden" name="id" value={hub.id} />
           <input type="hidden" name="previous" value={original} />
-          <label>
-            Address and receiving instructions
-            <textarea
-              autoFocus
-              required
-              name="address"
-              defaultValue={original}
-              rows={5}
-              maxLength={300}
-            />
-          </label>
+          <AddressFields hub={{ ...hub, address: original }} />
         </Action>
       ) : (
         <>
-          <address>{hub.address}</address>
+          <address>{fields.address}</address>
+          {fields.instructions && (
+            <details className="hub-notes">
+              <summary>Receiving instructions</summary>
+              <small>{fields.instructions}</small>
+            </details>
+          )}
           {saved && <small role="status">Address updated.</small>}
           <div className="hub-actions">
             <button
@@ -237,10 +274,7 @@ function Warehouses({ items }: { items: Warehouse[] }) {
               Warehouse name
               <input name="name" required maxLength={120} />
             </label>
-            <label>
-              Address and receiving instructions
-              <textarea required name="address" maxLength={300} rows={3} />
-            </label>
+            <AddressFields />
           </div>
         </Action>
       )}

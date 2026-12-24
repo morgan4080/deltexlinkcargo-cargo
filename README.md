@@ -170,7 +170,7 @@ Copy `.env.example` to `.env.local` for local settings. For deployment, configur
 | MAIL_FROM | Verified sender |
 | QUOTE_TO | Approved freight quote recipient |
 | CONTACT_TO | Approved commercial inquiry recipient |
-| PUBLIC_PHONE, PUBLIC_EMAIL, PUBLIC_ADDRESS | Optional public contact channels |
+| PUBLIC_PHONE, PUBLIC_EMAIL | Optional public contact channels |
 | PUBLIC_AOG | Approved 24/7 Aircraft on Ground telephone number |
 
 Quote submission saves the request in PostgreSQL and returns an on-screen receipt. If configured, email also delivers a staff copy and customer acknowledgment. The separate contact form requires mail delivery or offers a download. No business-hour deadline is calculated.

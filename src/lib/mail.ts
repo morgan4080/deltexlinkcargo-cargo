@@ -48,7 +48,6 @@ export function publicConfig(): ContactInfo {
     phone: env.PUBLIC_PHONE,
     email: env.PUBLIC_EMAIL || "info@deltexlinkcargo.com",
     aog: env.PUBLIC_AOG,
-    address: env.PUBLIC_ADDRESS,
   };
 }
 export async function deliver(

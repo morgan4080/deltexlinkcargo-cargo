@@ -1,3 +1,4 @@
+import { warehouseAddress } from "./locations";
 import { headers } from "next/headers";
 import { siteFromHost } from "./site";
 import { mailEnabled } from "./mail";
@@ -208,6 +209,9 @@ export async function change(account: Account, form: FormData) {
       check(result.rowCount, "This private code is invalid or already used.");
       return "Request added to your portal.";
     }
+    if (a.action === "warehouse" || a.action === "warehouse-address") {
+      a.address = warehouseAddress(a.address, a.instructions);
+    }
     if (a.action === "warehouse") {
       check(staff);
       const result = await sql.query(
@@ -225,8 +229,8 @@ export async function change(account: Account, form: FormData) {
     if (a.action === "warehouse-address") {
       check(staff);
       const result = await sql.query(
-        "UPDATE freight.warehouses SET address=$1 WHERE id=$2 AND address=$3 AND market IN ('United Kingdom','China','Kenya') AND name NOT LIKE '%(Demo)'",
-        [a.address, a.id, a.previous],
+        "UPDATE freight.warehouses SET address=$1 WHERE id=$2 AND replace(address,chr(13),'')=$3 AND market IN ('United Kingdom','China','Kenya') AND name NOT LIKE '%(Demo)'",
+        [a.address, a.id, a.previous.replaceAll("\r", "")],
       );
       check(
         result.rowCount,
