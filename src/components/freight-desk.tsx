@@ -47,12 +47,16 @@ function Action({
   label,
   children,
   secondary = false,
+  onSaved,
+  onCancel,
 }: {
   kind: string;
   quote?: Quote;
   label: string;
   children?: ReactNode;
   secondary?: boolean;
+  onSaved?: () => void;
+  onCancel?: () => void;
 }) {
   const [message, setMessage] = useState<{ message?: string; error?: string }>(
     {},
@@ -81,6 +85,7 @@ function Action({
             setMessage(result);
             if (result.message && ["warehouse", "claim"].includes(kind))
               form.reset();
+            if (result.message) onSaved?.();
           } catch {
             setMessage({
               error: "Connection interrupted. Refresh before trying again.",
@@ -93,69 +98,170 @@ function Action({
       <button className={secondary ? "link" : "primary"} disabled={pending}>
         {pending ? "Saving…" : label}
       </button>
+      {onCancel && (
+        <button
+          type="button"
+          className="hub-cancel"
+          disabled={pending}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      )}
       <output role="status" className={message.error ? "error" : ""}>
         {message.error ?? message.message}
       </output>
     </form>
   );
 }
-function Warehouses({ items }: { items: Warehouse[] }) {
+function WarehouseCard({ hub }: { hub: Warehouse }) {
+  const [original, setOriginal] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   return (
-    <>
-      <h2>Warehouse network</h2>
-      <p>UK and China receive outbound cargo. Kenya is the delivery market.</p>
-      <Action kind="warehouse" label="Add warehouse">
-        <div className="desk-fields">
-          <label>
-            Market
-            <select required name="market" defaultValue="">
-              <option disabled value="">
-                Choose a market
-              </option>
-              {markets.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Accepted freight
-            <select name="accepts">
-              <option value="Both">Air and sea</option>
-              <option>Air</option>
-              <option>Sea</option>
-            </select>
-          </label>
-          <label>
-            Warehouse name
-            <input name="name" required maxLength={120} />
-          </label>
-          <label>
-            City and street address
-            <input name="address" required maxLength={300} />
-          </label>
+    <div className="hub" data-active={hub.active}>
+      <header>
+        <div>
+          <small>
+            {hub.market} · {hub.market === "Kenya" ? "Delivery" : "Collection"}
+          </small>
+          <h3>{hub.name}</h3>
         </div>
-      </Action>
-      {items.map((w) => (
-        <div key={w.id} className="desk-row">
-          <div>
-            <strong>{place(w)}</strong>
-            <small>
-              {w.allowed_modes?.join(" / ")} ·{" "}
-              {w.active ? "Active" : "Inactive"}
-            </small>
-            <small style={{ whiteSpace: "pre-line" }}>{w.address}</small>
+        <span>{hub.active ? "Active" : "Inactive"}</span>
+      </header>
+      <div className="hub-modes">
+        {(hub.allowed_modes ?? modes).map((mode) => (
+          <span key={mode}>{mode}</span>
+        ))}
+      </div>
+      {original !== null ? (
+        <Action
+          kind="warehouse-address"
+          label="Save address"
+          onCancel={() => setOriginal(null)}
+          onSaved={() => {
+            setOriginal(null);
+            setSaved(true);
+          }}
+        >
+          <input type="hidden" name="id" value={hub.id} />
+          <input type="hidden" name="previous" value={original} />
+          <label>
+            Address and receiving instructions
+            <textarea
+              autoFocus
+              required
+              name="address"
+              defaultValue={original}
+              rows={5}
+              maxLength={300}
+            />
+          </label>
+        </Action>
+      ) : (
+        <>
+          <address>{hub.address}</address>
+          {saved && <small role="status">Address updated.</small>}
+          <div className="hub-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setOriginal(hub.address);
+                setSaved(false);
+              }}
+            >
+              Edit address
+            </button>
+            <Action
+              secondary
+              kind="availability"
+              label={hub.active ? "Deactivate" : "Activate"}
+            >
+              <input type="hidden" name="id" value={hub.id} />
+              <input type="hidden" name="active" value={String(!hub.active)} />
+            </Action>
           </div>
-          <Action
-            secondary
-            kind="availability"
-            label={w.active ? "Deactivate" : "Activate"}
-          >
-            <input type="hidden" name="id" value={w.id} />
-            <input type="hidden" name="active" value={String(!w.active)} />
-          </Action>
+        </>
+      )}
+    </div>
+  );
+}
+function Warehouses({ items }: { items: Warehouse[] }) {
+  const [market, filter] = useState("All");
+  const [adding, toggle] = useState(false);
+  return (
+    <div className="hub-network">
+      <div className="hub-heading">
+        <div>
+          <h2>Warehouse network</h2>
+          <small>
+            {items.filter((h) => h.active).length} active of {items.length}{" "}
+            locations · UK and China to Kenya
+          </small>
         </div>
-      ))}
-    </>
+        <button
+          type="button"
+          className="primary"
+          aria-expanded={adding}
+          onClick={() => toggle(!adding)}
+        >
+          {adding ? "Close form" : "+ Add warehouse"}
+        </button>
+      </div>
+      {adding && (
+        <Action
+          kind="warehouse"
+          label="Add warehouse"
+          onSaved={() => filter("All")}
+        >
+          <div className="desk-fields">
+            <label>
+              Market
+              <select required name="market" defaultValue="">
+                <option disabled value="">
+                  Choose a market
+                </option>
+                {markets.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Accepted freight
+              <select name="accepts">
+                <option value="Both">Air and sea</option>
+                <option>Air</option>
+                <option>Sea</option>
+              </select>
+            </label>
+            <label>
+              Warehouse name
+              <input name="name" required maxLength={120} />
+            </label>
+            <label>
+              Address and receiving instructions
+              <textarea required name="address" maxLength={300} rows={3} />
+            </label>
+          </div>
+        </Action>
+      )}
+      <div role="group" aria-label="Filter by market" className="hub-filters">
+        {["All", ...markets].map((m) => (
+          <button key={m} aria-pressed={market === m} onClick={() => filter(m)}>
+            {m}
+          </button>
+        ))}
+      </div>
+      <div className="hub-grid">
+        {items
+          .filter((h) => market === "All" || h.market === market)
+          .map((h) => (
+            <WarehouseCard hub={h} key={h.id} />
+          ))}
+      </div>
+      {!items.some((h) => market === "All" || h.market === market) && (
+        <p>No warehouses in this market yet.</p>
+      )}
+    </div>
   );
 }
 function lane(r: Rate, items: Warehouse[]) {

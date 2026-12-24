@@ -396,6 +396,20 @@ const a = user("alice"),
     await act(o, warehouse);
     await act(o, { ...warehouse, market: "Kenya", name: "Test two" });
     const [u, v] = (await loadDesk(o)).warehouses;
+    const editAddress = {
+      action: "warehouse-address",
+      id: u.id,
+      previous: u.address,
+      address: "New depot\nUnit 12",
+    };
+    await assert.rejects(act(c, editAddress));
+    await assert.rejects(act(o, { ...editAddress, address: "  " }));
+    await act(o, editAddress);
+    await assert.rejects(act(o, { ...editAddress, address: "Stale update" }));
+    assert.equal(
+      (await loadDesk(o)).warehouses.find((w) => w.id === u.id).address,
+      editAddress.address,
+    );
     await act(o, {
       action: "rate",
       mode: "Air",

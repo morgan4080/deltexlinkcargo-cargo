@@ -343,3 +343,170 @@
     padding-inline: 5px;
   }
 }
+
+.freight-desk input[type="hidden"],
+.freight-desk output:empty {
+  display: none;
+}
+.hub-heading,
+.hub-filters,
+.hub-actions,
+.hub header,
+.hub-modes {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hub-heading,
+.hub-actions,
+.hub header {
+  justify-content: space-between;
+}
+.hub-heading h2 {
+  margin: 0 0 5px;
+}
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 16px;
+}
+.hub-filters {
+  gap: 6px;
+  margin: 24px 0 18px;
+}
+.hub-filters button,
+.hub-actions > button,
+.hub button.hub-cancel {
+  font-size: 14px;
+  font-weight: 650;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  min-height: 42px;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: white;
+}
+.hub-filters button:hover,
+.hub-actions > button:hover,
+.hub-cancel:hover {
+  background: var(--mist);
+}
+.hub-filters button[aria-pressed="true"] {
+  background: #10383f;
+  color: white;
+  border-color: #10383f;
+}
+.hub {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f5fbfa, white 55%);
+}
+.hub header {
+  align-items: start;
+}
+.hub header div {
+  flex: 1;
+  min-width: 120px;
+}
+.hub h3 {
+  margin: 4px 0;
+  line-height: 1.25;
+}
+.hub header span,
+.hub-modes span {
+  font-size: 13px;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #d9f6ec;
+  color: #07594f;
+}
+.hub-modes {
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.hub-modes span,
+.hub[data-active="false"] header span {
+  background: #eff0f8;
+  color: #444966;
+}
+.hub address {
+  white-space: pre-line;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 16px 0 20px;
+  color: #414860;
+}
+.hub-actions {
+  margin-top: auto;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.hub-actions form {
+  margin: 0;
+}
+.hub-actions .link {
+  min-height: 42px;
+  padding: 0 6px;
+}
+.hub-cancel {
+  margin-left: 8px;
+}
+.hub-network textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--ink);
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--steel);
+  margin: 6px 0 12px;
+  resize: vertical;
+}
+.hub-network > form {
+  background: var(--mist);
+  border-radius: 16px;
+  padding: 18px;
+}
+.hub-network .desk-fields label:last-child {
+  grid-column: 1/-1;
+}
+.hub-network select {
+  width: 100%;
+}
+.hub-network .hub > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+  margin-bottom: 0;
+}
+@media (max-width: 540px) {
+  .hub-filters button {
+    padding-inline: 10px;
+  }
+  .hub-cancel {
+    margin-left: 4px;
+  }
+  .hub .primary {
+    padding-inline: 12px;
+  }
+}
+
+.hub > form label,
+.hub > form output {
+  width: 100%;
+}
+.hub > form .primary,
+.hub > form button.hub-cancel {
+  min-height: 46px;
+  margin-top: 0;
+}

@@ -217,6 +217,12 @@ export const actionSchema = z.discriminatedUnion("action", [
     ...warehouseSchema.shape,
   }),
   z.object({
+    action: z.literal("warehouse-address"),
+    id: z.uuid(),
+    previous: z.string().max(5000),
+    address: warehouseSchema.shape.address,
+  }),
+  z.object({
     action: z.literal("availability"),
     id: z.uuid(),
     active: z.enum(["true", "false"]),

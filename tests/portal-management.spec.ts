@@ -71,3 +71,59 @@ test("Customer navigates personal views and cannot access management", async ({
   await page.goto("/manage/products");
   await expect(page).toHaveURL(/\/portal$/);
 });
+
+test("Warehouse editing is scoped to a location and cancels cleanly", async ({
+  page,
+}) => {
+  const menu = await login(page, "STAFF");
+  await menu.getByText("Warehouses", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "United Kingdom", exact: true })
+    .click();
+  const card = page.locator(".hub:visible").filter({ hasText: "Hayes" });
+  const original = await card.locator("address").innerText();
+  await card.getByRole("button", { name: "Edit address" }).click();
+  const input = card.getByRole("textbox");
+  await expect(input).toHaveValue(original);
+  await input.fill("Unsaved street");
+  await expect(card.locator("output")).toBeHidden();
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.locator("address")).toHaveText(original);
+  await expect(page.locator(".freight-desk output:empty:visible")).toHaveCount(
+    0,
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
+test("Order summary separates long names from the status and toggles", async ({
+  page,
+}) => {
+  const menu = await login(page, "CUSTOMER");
+  await menu.getByText("Orders", { exact: true }).click();
+  await page.getByRole("searchbox").waitFor();
+  const card = page.locator(".order-card:visible").first();
+  test.skip(!(await card.count()), "Requires a development order");
+  const head = card.locator("summary").first();
+  await head.evaluate((el) =>
+    el
+      .querySelector(".order-heading")!
+      .append(" Applied Nutrition Critical Whey Protein Powder"),
+  );
+  await head.click();
+  await expect(card).toHaveAttribute("open", "");
+  expect(
+    await head.evaluate((el) => {
+      const a = el.querySelector(".order-heading")!.getBoundingClientRect(),
+        b = el.querySelector(".order-state")!.getBoundingClientRect();
+      return (
+        (a.right <= b.left || a.bottom <= b.top) &&
+        document.documentElement.scrollWidth <= innerWidth
+      );
+    }),
+  ).toBeTruthy();
+  await head.click();
+  await expect(card).not.toHaveAttribute("open", "");
+});

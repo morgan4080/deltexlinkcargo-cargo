@@ -1222,15 +1222,22 @@ export function Orders({
             (m) => m.data.currency === d.offer?.currency,
           );
         return (
-          <details id={"order-" + row.id} key={row.id} className="sheet">
+          <details
+            id={"order-" + row.id}
+            key={row.id}
+            className="sheet order-card"
+          >
             <summary>
-              <small>
-                {row.id.slice(0, 8).toUpperCase()} ·{" "}
-                {d.product ? "Marketplace sourcing" : "Sourcing"}{" "}
-                {staff && " · " + row.customer}
-              </small>
-              {d.items[0].name}{" "}
-              {d.items.length > 1 && " + " + (d.items.length - 1)} · {s}
+              <span className="order-heading">
+                <small>
+                  {row.id.slice(0, 8).toUpperCase()} ·{" "}
+                  {d.product ? "Marketplace sourcing" : "Sourcing"}{" "}
+                  {staff && " · " + row.customer}
+                </small>
+                {d.items[0].name}{" "}
+                {d.items.length > 1 && " + " + (d.items.length - 1)}
+              </span>
+              <span className="order-state">{s}</span>
             </summary>
             <p>
               {d.origin} → Kenya · {d.mode}

@@ -165,6 +165,7 @@ export async function change(account: Account, form: FormData) {
     if (staff) {
       const capability = {
         warehouse: "warehouse",
+        "warehouse-address": "warehouse",
         availability: "warehouse",
         rate: "rate",
         offer: "offer",
@@ -220,6 +221,18 @@ export async function change(account: Account, form: FormData) {
       );
       check(result.rowCount, "This warehouse already exists in that market.");
       return "Warehouse added.";
+    }
+    if (a.action === "warehouse-address") {
+      check(staff);
+      const result = await sql.query(
+        "UPDATE freight.warehouses SET address=$1 WHERE id=$2 AND address=$3 AND market IN ('United Kingdom','China','Kenya') AND name NOT LIKE '%(Demo)'",
+        [a.address, a.id, a.previous],
+      );
+      check(
+        result.rowCount,
+        "This address changed. Refresh and review the current address before saving.",
+      );
+      return "Address updated.";
     }
     if (a.action === "availability") {
       check(staff);
