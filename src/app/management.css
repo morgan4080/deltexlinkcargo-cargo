@@ -333,3 +333,122 @@
     padding: 12px 16px;
   }
 }
+
+.receiving-tools,
+.receiving-tools > div,
+.receiving-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.receiving-tools {
+  justify-content: space-between;
+}
+.receiving-tools > div {
+  background: #e6e9f3;
+  border-radius: 15px;
+  padding: 4px;
+  gap: 2px;
+}
+.receiving button:not(.primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 6px;
+  color: #07564f;
+  font-weight: 650;
+  font-size: 14px;
+  padding: 0 12px;
+  border-radius: 11px;
+}
+.receiving button:hover {
+  background: #e0f3f0;
+}
+.receiving button[aria-pressed="true"] {
+  background: #10383f;
+  color: white;
+}
+.receiving svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.receiving-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.receiving-grid .sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.receiving-grid .sheet + .sheet {
+  margin: 0;
+}
+.receiving-route {
+  font-size: 14px;
+  color: #07564f;
+  font-weight: 650;
+}
+.receiving-route span {
+  margin-left: auto;
+  background: #def6ee;
+  padding: 4px 12px;
+  border-radius: 18px;
+}
+.receiving-grid h2 {
+  font-size: clamp(22px, 2vw, 27px);
+  margin: 14px 0 18px;
+}
+.receiving-block {
+  border-top: 1px solid #e0e3ef;
+  padding: 16px 0 10px;
+}
+.receiving-block h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+  letter-spacing: 0;
+}
+.receiving-block :is(address, p) {
+  white-space: pre-line;
+  line-height: 1.6;
+  font-size: 16px;
+  color: #404564;
+  font-style: normal;
+  margin: 0;
+}
+.receiving-block button.copy-button {
+  padding: 0 6px;
+  margin-left: -6px;
+}
+.receiving-grid .sheet > .copy-control {
+  margin-top: auto;
+}
+.receiving-grid .sheet > .copy-control button {
+  width: 100%;
+  color: white;
+  background: var(--scarlet-dark);
+}
+.receiving-grid .sheet > .copy-control button:hover {
+  background: #9d2117;
+}
+@media (max-width: 680px) {
+  .portal-commerce .shop-nav a[href$="view=notifications"]:last-child {
+    grid-column: 1/-1;
+  }
+  .receiving-tools > div {
+    flex: 1;
+  }
+  .receiving-tools > div button:not(.primary) {
+    flex: 1;
+    padding: 0 5px;
+    white-space: nowrap;
+  }
+  .receiving-tools > button:not(.primary) {
+    padding: 0 4px;
+  }
+}

@@ -61,7 +61,13 @@ test("Customer navigates personal views and cannot access management", async ({
 }) => {
   const menu = await login(page, "CUSTOMER");
   await expect(menu.getByText("Product listings")).toHaveCount(0);
-  for (const name of ["Notifications", "Payments", "Quotations", "Orders"]) {
+  for (const name of [
+    "Warehouses",
+    "Notifications",
+    "Payments",
+    "Quotations",
+    "Orders",
+  ]) {
     await menu.getByText(name, { exact: true }).click();
     await expect(
       page.getByRole("heading", { name, exact: true, level: 1 }),
@@ -126,4 +132,52 @@ test("Order summary separates long names from the status and toggles", async ({
   ).toBeTruthy();
   await head.click();
   await expect(card).not.toHaveAttribute("open", "");
+});
+
+test("Warehouse addresses and receiving notes follow the selected mode", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) =>
+          sessionStorage.setItem("clipboard-test", text),
+      },
+    });
+  });
+  await page.goto("/orders?view=warehouses");
+  await expect(page).toHaveURL(/login\?next=/);
+  const menu = await login(page, "CUSTOMER");
+  await menu.getByText("Warehouses", { exact: true }).click();
+  const area = page.locator(".receiving:visible");
+  await expect(area).toContainText("Guangzhou Air");
+  await expect(area).not.toContainText("Guangzhou Sea");
+  await expect(area).not.toContainText("Kenya delivery");
+  const air = area.locator("article").filter({ hasText: "Guangzhou Air" });
+  const copied = () =>
+    page.evaluate(() => sessionStorage.getItem("clipboard-test"));
+  await air.getByRole("button", { name: "Copy address" }).click();
+  await expect.poll(copied).toEqual(await air.locator("address").innerText());
+  await air.getByRole("button", { name: "Copy instructions" }).click();
+  await expect
+    .poll(copied)
+    .toEqual(await air.locator(".receiving-block p").innerText());
+  await area.getByRole("button", { name: "Sea freight" }).click();
+  await expect(area).not.toContainText("Guangzhou Air");
+  await expect(area).toContainText("Hayes");
+  await expect(area).toContainText("Yiwu");
+  const uk = area.locator("article").filter({ hasText: "Hayes" });
+  await uk.getByRole("button", { name: "Copy all details" }).click();
+  await expect.poll(copied).toContain("Sea freight");
+  const sea = area.locator("article").filter({ hasText: "Guangzhou Sea" });
+  await sea.getByRole("button", { name: "Copy all details" }).click();
+  await expect.poll(copied).toContain(await sea.locator("address").innerText());
+  expect(await copied()).toContain(
+    await sea.locator(".receiving-block p").innerText(),
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
 });

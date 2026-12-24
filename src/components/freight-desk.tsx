@@ -142,7 +142,8 @@ function AddressFields({ hub }: { hub?: Warehouse }) {
       <label>
         Receiving instructions
         <small>
-          Used for shipments. Hidden from the footer and contact panel.
+          Visible to signed-in customers for UK and China shipments. Keep
+          internal notes out of this field.
         </small>
         <textarea
           name="instructions"

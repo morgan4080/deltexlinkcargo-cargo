@@ -41,7 +41,12 @@ export async function signIn(_: string, data: FormData) {
   redirect(
     staff
       ? "/staff"
-      : ["orders", "marketplace", "sourcing"].includes(next) ||
+      : [
+            "orders",
+            "orders?view=warehouses",
+            "marketplace",
+            "sourcing",
+          ].includes(next) ||
           /^marketplace\?listing=[a-f0-9-]{36}(&qty=\d{1,5}&mode=(Air|Sea)(&variant=[A-Z0-9-]{1,25})?|&mode=(Air|Sea)&mix=[0-9,:-]{1,1500})?$/.test(
             next,
           )

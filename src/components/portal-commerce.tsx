@@ -7,6 +7,8 @@ import type { Order, Payment } from "@/lib/commerce";
 import { Orders, Editor } from "./commerce";
 import { PortalMenu } from "./portal-menu";
 import { FxManager } from "./fx-manager";
+import { CustomerWarehouses } from "./customer-warehouses";
+import { locationFields, type LocationRecord } from "@/lib/locations";
 import { Inventory } from "./inventory";
 import "@/app/workspace.css";
 import "@/app/commerce.css";
@@ -29,6 +31,7 @@ const views = [
   ["orders", "Orders"],
   ["quotations", "Quotations"],
   ["payments", "Payments"],
+  ["warehouses", "Warehouses"],
   ["notifications", "Notifications"],
 ];
 async function Settings({ section, query }: { section: string; query: Query }) {
@@ -62,6 +65,23 @@ async function Settings({ section, query }: { section: string; query: Query }) {
       ))}
     </section>
   );
+}
+async function ReceivingLocations() {
+  const { rows } = await db().query<
+    LocationRecord & { allowed_modes: string[] }
+  >(`SELECT name,market,address,allowed_modes
+ FROM freight.warehouses WHERE active AND market IN ('United Kingdom','China')
+ AND name NOT LIKE '%(Demo)' AND allowed_modes && ARRAY['Air','Sea']::text[]
+ ORDER BY market DESC,name`);
+  const locations = rows
+    .map((row) => ({
+      name: row.name,
+      market: row.market,
+      modes: row.allowed_modes,
+      ...locationFields(row),
+    }))
+    .filter((row) => row.address && row.address !== "Development only");
+  return <CustomerWarehouses locations={locations} />;
 }
 async function History({
   owner,
@@ -161,16 +181,22 @@ export async function PortalCommerce({
 }) {
   const management = section !== "orders";
   const account = await workspace();
+  const query = await searchParams;
   if (!account)
-    redirect(management ? "/login?area=staff" : "/login?next=orders");
+    redirect(
+      management
+        ? "/login?area=staff"
+        : query.view === "warehouses"
+          ? "/login?next=orders%3Fview%3Dwarehouses"
+          : "/login?next=orders",
+    );
   const role = await roleFor(account),
     staff = account.role === "staff",
     admin = role === "administrator";
   if (management && !admin) redirect(staff ? "/staff" : "/portal");
   if (!management && staff && !admin && role !== "operations")
     redirect("/staff");
-  const query = await searchParams,
-    profile = await getProfile(account);
+  const profile = await getProfile(account);
   const view = !staff
     ? (views.find(([key]) => key === query.view) ?? views[0])
     : views[0];
@@ -237,12 +263,16 @@ export async function PortalCommerce({
                 ))}
               </nav>
             )}
-            <History
-              owner={account.accountId}
-              admin={admin}
-              staff={staff}
-              view={view[0]}
-            />
+            {!staff && view[0] === "warehouses" ? (
+              <ReceivingLocations />
+            ) : (
+              <History
+                owner={account.accountId}
+                admin={admin}
+                staff={staff}
+                view={view[0]}
+              />
+            )}
           </>
         )}
       </div>

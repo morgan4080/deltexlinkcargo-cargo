@@ -85,6 +85,7 @@ export function PortalMenu({
             )}
             {!staff && (
               <>
+                <Entry href="/orders?view=warehouses" name="Warehouses" />
                 <Entry href="/orders?view=quotations" name="Quotations" />
                 <Entry href="/orders?view=payments" name="Payments" />
                 <Entry href="/orders?view=notifications" name="Notifications" />

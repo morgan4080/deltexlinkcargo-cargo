@@ -1,5 +1,6 @@
 import { NavigationLink as Link } from "./navigation-link";
 const icons = {
+  copy: "M9 9h12v12H9zM15 6V3H3v12h3",
   message:"M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6",
   whatsapp:"M3 21l1.5-5A9.5 9.5 0 1 1 8 19.5ZM8 7q-3 3 2 7t7 1l-3-2-1 1q-3-1-4-4l1-1-1-2Z",
   envelope: "M3 5h18v14H3zM3 6l9 7 9-7",
