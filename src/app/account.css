@@ -20,6 +20,36 @@
 .account-card h1 em {
   display: inline;
 }
+.account-card .password-field {
+  position: relative;
+  margin: 6px 0 16px;
+}
+.account-card .password-field input {
+  margin: 0;
+  padding-inline-end: 54px;
+}
+.password-field input::-ms-reveal {
+  display: none;
+}
+.account-card .password-field .password-toggle {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.account-card .password-toggle:is(:hover, :focus-visible) {
+  background: white;
+  color: var(--scarlet-dark);
+}
+.account-card .password-toggle:focus-visible {
+  outline: 2px solid currentColor;
+}
 .account-card .tag,
 .account-card em,
 .account-card a {

@@ -1,5 +1,21 @@
 import { test, expect } from "@playwright/test";
 
+for (const area of ["portal", "staff"]) {
+  test(`${area} password visibility preserves input without submitting`, async ({
+    page,
+  }) => {
+    await page.goto("/login?area=" + area);
+    const password = page.getByLabel("Password", { exact: true });
+    await expect(password).toHaveAttribute("type", "password");
+    await password.fill("example input");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Hide password" }).press("Enter");
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(password).toHaveValue("example input");
+  });
+}
+
 test("customer access keeps checkout context and separates staff", async ({
   page,
 }) => {

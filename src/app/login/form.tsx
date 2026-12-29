@@ -1,6 +1,64 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useState,
+  type ComponentProps,
+} from "react";
 import { customerAccess, signIn } from "./actions";
+
+function PasswordField({
+  label,
+  ...input
+}: ComponentProps<"input"> & { label: string }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const field =
+    input.name === "confirm"
+      ? "password confirmation"
+      : input.autoComplete === "new-password"
+        ? "new password"
+        : "password";
+  const action = (visible ? "Hide " : "Show ") + field;
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <div className="password-field">
+        <input {...input} id={id} type={visible ? "text" : "password"} />
+        <button
+          type="button"
+          className="password-toggle"
+          aria-label={action}
+          aria-controls={id}
+          title={action}
+          onClick={() => setVisible(!visible)}
+        >
+          <svg
+            aria-hidden="true"
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {visible ? (
+              <path d="M3 3l18 18M9.9 4.8A10 10 0 0 1 12 4.5c6.5 0 10 7.5 10 7.5a18 18 0 0 1-3 4M6 6.5A18 18 0 0 0 2 12s3.5 7.5 10 7.5a10 10 0 0 0 5.5-1.7M10 10a3 3 0 0 0 4 4" />
+            ) : (
+              <>
+                <path d="M2 12s3.5-7.5 10-7.5S22 12 22 12s-3.5 7.5-10 7.5S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </>
+            )}
+          </svg>
+        </button>
+      </div>
+    </>
+  );
+}
 export function LoginForm({ staff, next }: { staff: boolean; next: string }) {
   const [message, action, pending] = useActionState(signIn, "");
   return (
@@ -16,16 +74,13 @@ export function LoginForm({ staff, next }: { staff: boolean; next: string }) {
           maxLength={254}
         />
       </label>
-      <label>
-        Password
-        <input
-          name="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          maxLength={256}
-        />
-      </label>
+      <PasswordField
+        label="Password"
+        name="password"
+        required
+        autoComplete="current-password"
+        maxLength={256}
+      />
       <button disabled={pending} className="primary">
         {pending ? "Signing in…" : "Sign in →"}
       </button>
@@ -133,32 +188,26 @@ export function AccessForm({
                 />
               </label>
             )}
-            <label>
-              New password (at least 12 characters)
-              <input
-                type="password"
-                name="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                minLength={12}
-                maxLength={72}
-                required
-                autoComplete="new-password"
-              />
-            </label>
-            <label>
-              Confirm password
-              <input
-                type="password"
-                name="confirm"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                minLength={12}
-                maxLength={72}
-                required
-                autoComplete="new-password"
-              />
-            </label>
+            <PasswordField
+              label="New password (at least 12 characters)"
+              name="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={12}
+              maxLength={72}
+              required
+              autoComplete="new-password"
+            />
+            <PasswordField
+              label="Confirm password"
+              name="confirm"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              minLength={12}
+              maxLength={72}
+              required
+              autoComplete="new-password"
+            />
             {signup && (
               <label className="email-choice">
                 <input
