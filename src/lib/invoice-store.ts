@@ -3,13 +3,24 @@ import { operation, type Account } from "./operations";
 import { invoiceSchema, total, type Summary } from "./invoice";
 import { invoicePdf } from "./invoice-pdf";
 import type { Method } from "./commerce";
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { matchesFullAmount, paymentMethods } from "./invoice";
+import { mailEnabled } from "./mail";
+import type { Site } from "./site";
 
 export async function invoiceList(account: Account) {
   return operation(account, async (sql, role) => {
     if (role !== "administrator") throw Error("Access denied");
     return (
-      await sql.query<Summary>(`SELECT serial::text, data->>'customer' customer, data->>'awb' awb, total_cents::text total,
- to_char(issued AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY') date FROM freight.invoices ORDER BY issued DESC, serial DESC`)
+      await sql.query<Summary>(`SELECT i.serial::text, data->>'customer' customer, data->>'awb' awb, data->>'contact' contact, i.total_cents::text total,
+ to_char(issued AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY') date,
+ to_char(p.recorded AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY HH24:MI') paid,p.method,p.reference,
+ m.id "mailId",m.recipient,to_char(m.sent AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY HH24:MI') mailed,
+ CASE WHEN m.sent IS NOT NULL THEN 'Sent' WHEN m.attempts>=6 AND m.failure IS NOT NULL THEN 'Failed' WHEN m.id IS NOT NULL THEN 'Queued' END "mailStatus"
+ FROM freight.invoices i LEFT JOIN freight.invoice_payments p USING(serial)
+ LEFT JOIN LATERAL (SELECT id,recipient,sent,attempts,failure FROM freight.mail WHERE kind='Invoice' AND payload->>'invoice'=i.serial::text ORDER BY created DESC LIMIT 1) m ON true
+ ORDER BY issued DESC, i.serial DESC`)
     ).rows;
   });
 }
@@ -76,9 +87,113 @@ export async function downloadInvoice(account: Account, serial: string) {
     if (role !== "administrator") return null;
     return (
       await sql.query<{ pdf: Buffer }>(
-        "SELECT pdf FROM freight.invoices WHERE serial=$1",
+        "SELECT coalesce(p.pdf,i.pdf) pdf FROM freight.invoices i LEFT JOIN freight.invoice_payments p USING(serial) WHERE serial=$1",
         [serial],
       )
     ).rows[0]?.pdf;
+  });
+}
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("email"),
+    recipient: z.email().max(254),
+    last: z.string().max(100),
+  }),
+  z.object({
+    action: z.literal("payment"),
+    amount: z.string(),
+    method: z.enum(paymentMethods),
+    reference: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9][a-zA-Z0-9 ./_-]{2,79}$/),
+  }),
+]);
+export async function manageInvoice(
+  account: Account,
+  serial: string,
+  input: unknown,
+  site?: Site,
+) {
+  const parsed = actionSchema.safeParse(input);
+  if (
+    !parsed.success ||
+    typeof serial !== "string" ||
+    !/^[1-9]\d{0,17}$/.test(serial)
+  )
+    return {
+      error:
+        "Check the email address or transaction details. References must be 3–80 characters.",
+    };
+  const action = parsed.data;
+  return operation(account, async (sql, role) => {
+    if (role !== "administrator") throw Error("Access denied");
+    await sql.query("SELECT pg_advisory_xact_lock($1::bigint)", [serial]);
+    const row = (
+      await sql.query(
+        `SELECT i.data,i.total_cents,p.recorded,to_char(issued AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY') issued,
+     to_char(now() AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY') today FROM freight.invoices i LEFT JOIN freight.invoice_payments p USING(serial) WHERE serial=$1`,
+        [serial],
+      )
+    ).rows[0];
+    if (!row) return { error: "Invoice not found." };
+    const audit = (event: string, details: object) =>
+      sql.query(
+        "INSERT INTO freight.audit(actor,role,action,entity,details) VALUES($1,$2,$3,$4,$5)",
+        [account.username, role, event, "DLC55-" + serial, details],
+      );
+    if (action.action === "email") {
+      if (!mailEnabled()) return { error: "Email is unavailable." };
+      const last = (
+        await sql.query(
+          `SELECT id,sent,attempts,failure FROM freight.mail WHERE kind='Invoice' AND payload->>'invoice'=$1 ORDER BY created DESC LIMIT 1`,
+          [serial],
+        )
+      ).rows[0];
+      if (
+        (last?.id ?? "") !== action.last ||
+        (last && !last.sent && (last.attempts < 6 || !last.failure))
+      )
+        return {
+          error: "Already queued or sent. Refresh to check delivery status.",
+        };
+      const id = "invoice:" + randomUUID();
+      await sql.query(
+        "INSERT INTO freight.mail(id,recipient,kind,payload) VALUES($1,$2,'Invoice',$3)",
+        [id, action.recipient, { invoice: serial, site }],
+      );
+      await audit("Invoice email queued", { id });
+      return { message: "Email queued. Refresh to check its status." };
+    }
+    if (row.recorded) return { error: "This invoice is already paid." };
+    if (!matchesFullAmount(action.amount, Number(row.total_cents)))
+      return { error: "The cleared amount must equal the full invoice total." };
+    const pdf = await invoicePdf(row.data, serial, row.issued, [], {
+      date: row.today,
+      method: action.method,
+      reference: action.reference,
+    });
+    const result = await sql.query(
+      `INSERT INTO freight.invoice_payments(serial,total_cents,method,reference,actor,pdf) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+      [
+        serial,
+        row.total_cents,
+        action.method,
+        action.reference,
+        account.accountId,
+        pdf,
+      ],
+    );
+    if (!result.rowCount)
+      return { error: "Invoice or transaction reference already recorded." };
+    await audit("Invoice paid in full", {
+      method: action.method,
+      totalCents: row.total_cents,
+      currency: "KES",
+    });
+    return {
+      message: "Paid in full. The paid PDF is ready to download or email.",
+    };
   });
 }

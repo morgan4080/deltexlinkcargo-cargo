@@ -1387,10 +1387,24 @@ export function Orders({
                   row={row}
                   label={
                     idx === 3
-                      ? "Confirm cleared payment"
+                      ? "Confirm full payment"
                       : "Mark as " + steps[idx + 1]
                   }
                 >
+                  {idx === 3 && d.offer && (
+                    <label>
+                      Cleared amount ({d.offer.currency}) · full payment only
+                      <input
+                        required
+                        type="number"
+                        name="cleared"
+                        step="0.01"
+                        inputMode="decimal"
+                        min={d.offer.total}
+                        max={d.offer.total}
+                      />
+                    </label>
+                  )}
                   <label>
                     {idx === 6 ? "Tracking reference" : "Update for customer"}
                     <input name="note" maxLength={500} required={idx === 6} />

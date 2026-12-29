@@ -1,4 +1,5 @@
 import "server-only";
+import { matchesFullAmount } from "./invoice";
 import { siteOrigin, type Site } from "./site";
 import type { PoolClient } from "pg";
 import type { OrderData } from "./commerce";
@@ -591,6 +592,27 @@ export async function saveCommerce(
           index >= 3 &&
           index < steps.length - 1,
       );
+      if (previous === "Payment review") {
+        check(d.receipt && d.offer, "Missing payment details.");
+        const clearedCents = Math.round(d.offer.total * 100);
+        check(
+          matchesFullAmount(fields.cleared, clearedCents),
+          "Enter the exact cleared total. Partial payments cannot be confirmed.",
+        );
+        await sql.query(
+          "SELECT pg_advisory_xact_lock(hashtext(upper(trim($1::text))))",
+          [d.receipt.reference],
+        );
+        const duplicate = await sql.query(
+          "SELECT 1 FROM freight.orders WHERE data#>>'{receipt,clearedCents}' IS NOT NULL AND upper(trim(data#>>'{receipt,reference}'))=upper(trim($1::text))",
+          [d.receipt.reference],
+        );
+        check(
+          !duplicate.rowCount,
+          "This transaction reference is already confirmed on another order.",
+        );
+        d.receipt.clearedCents = clearedCents;
+      }
       d.status = steps[index + 1];
       if (d.status === "Shipped")
         check(note, "Include the shipment tracking reference.");

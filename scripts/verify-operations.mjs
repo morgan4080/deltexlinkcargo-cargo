@@ -228,6 +228,7 @@ const a = user("alice"),
     await submit(a, "method", method);
     const {
       invoiceList,
+      manageInvoice,
       issueInvoice,
       downloadInvoice,
     } = require("../src/lib/invoice-store.ts");
@@ -337,7 +338,8 @@ const a = user("alice"),
     await assert.rejects(action(o, "next", 4));
     await action(a, "reject", 4, { note: "Check reference" });
     await action(c, "payment", 5, receipt);
-    await action(a, "next", 6);
+    await assert.rejects(action(a, "next", 6, { cleared: "21204.99" }));
+    await action(a, "next", 6, { cleared: "21205" });
     for (let v = 7; v <= 10; v++)
       await action(o, "next", v, { note: "Test tracking" });
     assert.equal((await first("orders")).data.status, "Delivered");
@@ -639,7 +641,22 @@ const a = user("alice"),
       note: "Check reference",
     });
     await submit(c, "payment", { id: mixOrder.id, version: 5, ...receipt });
-    await submit(a, "next", { id: mixOrder.id, version: 6 });
+    await assert.rejects(
+      submit(a, "next", { id: mixOrder.id, version: 6, cleared: "6510" }),
+      /already confirmed/,
+    );
+    await submit(a, "reject", {
+      id: mixOrder.id,
+      version: 6,
+      note: "Duplicate reference",
+    });
+    await submit(c, "payment", {
+      id: mixOrder.id,
+      version: 7,
+      ...receipt,
+      reference: "new-payment",
+    });
+    await submit(a, "next", { id: mixOrder.id, version: 8, cleared: "6510" });
     const changes = {
       id: catalogId,
       version: 1,
@@ -921,6 +938,107 @@ const a = user("alice"),
         ),
     );
     assert.deepEqual(await downloadInvoice(a, invoice.serial), pdf);
+    const paymentInput = {
+      action: "payment",
+      method: "M-PESA",
+      reference: "TEST-123",
+      amount: "26904.00",
+    };
+    const emailInput = {
+      action: "email",
+      recipient: "client@example.invalid",
+      last: "",
+    };
+    const update = (input) => manageInvoice(a, invoice.serial, input, uk);
+    await assert.rejects(manageInvoice(c, invoice.serial, emailInput));
+    await assert.rejects(manageInvoice(o, invoice.serial, paymentInput));
+    for (const amount of [
+      "",
+      "0",
+      "26903.99",
+      "26904.001",
+      "26905",
+      "2.6904e4",
+    ]) {
+      assert((await update({ ...paymentInput, amount })).error);
+    }
+    assert((await update({ ...emailInput, recipient: "invalid" })).error);
+    assert((await update(emailInput)).message);
+    assert((await update(emailInput)).error);
+    const emails = [];
+    global.fetch = async (_, opts) => {
+      emails.push(JSON.parse(opts.body));
+      return Response.json({ id: "captured" });
+    };
+    await dispatchBatch();
+    assert.equal(emails.length, 1);
+    assert.deepEqual(emails[0].to, [emailInput.recipient]);
+    assert(!emails[0].bcc);
+    assert(emails[0].html.includes("https://" + uk));
+    assert.deepEqual(
+      Buffer.from(emails[0].attachments[0].content, "base64"),
+      pdf,
+    );
+    const attempts = await Promise.all([
+      update(paymentInput),
+      update(paymentInput),
+    ]);
+    assert.equal(attempts.filter((v) => v.message).length, 1);
+    const [paid] = await invoiceList(a);
+    assert(paid.paid && paid.mailStatus === "Sent");
+    assert((await update({ ...emailInput, last: paid.mailId })).message);
+    await dispatchBatch();
+    const paidPdf = await downloadInvoice(a, invoice.serial);
+    assert.notDeepEqual(paidPdf, pdf);
+    assert.deepEqual(
+      Buffer.from(emails[1].attachments[0].content, "base64"),
+      paidPdf,
+    );
+    assert(emails[1].text.includes("Paid in full"));
+    // Exercise the production SMTP path without contacting a relay.
+    const nodemailer = require("nodemailer");
+    const originalTransport = nodemailer.createTransport;
+    const smtp = [];
+    const { deliver } = require("../src/lib/mail.ts");
+    try {
+      process.env.SMTP_HOST = "test.invalid";
+      process.env.SMTP_USER = "fixture";
+      process.env.SMTP_KEY_FILE = "";
+      process.env.SMTP_PASSWORD = "fixture";
+      nodemailer.createTransport = (options) => {
+        assert(options.requireTLS);
+        const capture = originalTransport({
+          streamTransport: true,
+          buffer: true,
+        });
+        return {
+          sendMail: async (message) => {
+            smtp.push((await capture.sendMail(message)).message.toString());
+            return { accepted: message.to };
+          },
+        };
+      };
+      await deliver(
+        {
+          to: ["client@example.invalid"],
+          subject: "Invoice",
+          text: "Invoice",
+          attachments: [{ filename: "invoice.pdf", content: paidPdf }],
+        },
+        "fixture",
+      );
+      assert.match(smtp[0], /Content-Type: application\/pdf/i);
+      assert.match(smtp[0], /Content-Disposition: attachment/i);
+      assert(smtp[0].replace(/\s/g, "").includes(paidPdf.toString("base64")));
+    } finally {
+      nodemailer.createTransport = originalTransport;
+      process.env.SMTP_HOST = "";
+    }
+    const another = await issueInvoice(a, {
+      ...draft,
+      requestId: randomUUID(),
+    });
+    assert((await manageInvoice(a, another.serial, paymentInput)).error);
     assert(deliveredCount > 11);
     assert(sent.some((s) => s.includes("Payment needs review")));
     const {

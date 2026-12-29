@@ -131,7 +131,7 @@ export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
   offer?: z.infer<typeof offerSchema> & {
     fx?: import("./pricing").Settlement["fx"];
   };
-  receipt?: { name: string; reference: string };
+  receipt?: { name: string; reference: string; clearedCents?: number };
   history: { status: string; at: string; note: string }[];
 };
 export type Order = {

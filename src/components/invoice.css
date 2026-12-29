@@ -1,3 +1,25 @@
+.invoice-record .invoice-actions,
+.invoice-record .invoice-action,
+.invoice-record > p {
+  grid-column: 1/-1;
+}
+.invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.invoice-desk .invoice-actions button {
+  color: var(--scarlet-dark);
+  font-weight: 650;
+}
+.invoice-actions button:is(:hover, [aria-expanded="true"]) {
+  text-decoration: underline;
+}
+.invoice-action {
+  background: var(--mist);
+  padding: 16px;
+  border-radius: 14px;
+}
 .invoice-desk {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;

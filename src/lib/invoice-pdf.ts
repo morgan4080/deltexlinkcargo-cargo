@@ -10,6 +10,7 @@ export async function invoicePdf(
   serial: string,
   date: string,
   methods: Method[],
+  payment?: { date: string; method: string; reference: string },
 ) {
   const doc = await PDFDocument.create();
   doc.setTitle("Invoice DLC55-" + serial);
@@ -87,8 +88,22 @@ export async function invoicePdf(
     text(571, 90, "Invoice #: DLC55-" + serial, 9.6, true, ink, "right");
     text(571, 104, "Invoice Date: " + date, 9, false, ink, "right");
     text(571, 118, "Currency: KES", 9, false, ink, "right");
-    page.drawRectangle({ x: 527, y: 707, width: 44, height: 13, color: gold });
-    text(549, 131.5, "UNPAID", 7.8, true, ink, "center");
+    page.drawRectangle({
+      x: 527,
+      y: 707,
+      width: 44,
+      height: 13,
+      color: payment ? rgb(0, 0.39, 0.33) : gold,
+    });
+    text(
+      549,
+      131.5,
+      payment ? "PAID" : "UNPAID",
+      7.8,
+      true,
+      payment ? white : ink,
+      "center",
+    );
     rule(150);
     text(574, 184, "I N V O I C E", 18, true, red, "right");
     if (summary) {
@@ -182,35 +197,59 @@ export async function invoicePdf(
     y += h;
     rule(y);
   });
-  const blocks = methods.map((m) =>
-    m.kind === "Bank"
-      ? [
-          m.provider.startsWith(m.name)
-            ? m.provider
-            : m.name + " — " + m.provider,
-          "Acc Name: " + m.instructions,
-          "Acc No: " + m.account,
-        ]
-      : [
-          m.instructions || m.name,
-          "Paybill: " + m.provider,
-          "Account No: " + m.account,
+  const blocks = payment
+    ? [
+        [
+          payment.method + " · " + payment.date,
+          "Reference: " + payment.reference,
+          "Received: " + kes(total(d.lines)),
         ],
-  );
-  const payment = blocks.map((block) =>
+      ]
+    : methods.map((m) =>
+        m.kind === "Bank"
+          ? [
+              m.provider.startsWith(m.name)
+                ? m.provider
+                : m.name + " — " + m.provider,
+              "Acc Name: " + m.instructions,
+              "Acc No: " + m.account,
+            ]
+          : [
+              m.instructions || m.name,
+              "Paybill: " + m.provider,
+              "Account No: " + m.account,
+            ],
+      );
+  const paymentLines = blocks.map((block) =>
     block.flatMap((s) => wrap(s, 231, 8.5)),
   );
-  const extra = Math.max(0, ...payment.map((lines) => lines.length - 3)) * 13;
+  const extra =
+    Math.max(0, ...paymentLines.map((lines) => lines.length - 3)) * 13;
   if (extra > 215) throw Error("Payment details too long");
   if (y + 320 + extra > 790) y = header(true);
   const sum = kes(total(d.lines));
   ["Subtotal:", "Total:", "Balance Due:"].forEach((label, i) => {
     const color = i === 1 ? red : ink;
     text(381, y + 27 + i * 18, label, 10, i === 1, color);
-    text(576, y + 27 + i * 18, sum, 10, i === 1, color, "right");
+    text(
+      576,
+      y + 27 + i * 18,
+      payment && i === 2 ? kes(0) : sum,
+      10,
+      i === 1,
+      color,
+      "right",
+    );
   });
-  text(49, y + 99, "Payment Details", 10, true, gold);
-  payment.forEach((lines, i) =>
+  text(
+    49,
+    y + 99,
+    payment ? "Paid in full" : "Payment Details",
+    10,
+    true,
+    gold,
+  );
+  paymentLines.forEach((lines, i) =>
     lines.forEach((s, j) =>
       text(
         i ? 571 : 54,
@@ -231,7 +270,9 @@ export async function invoicePdf(
   text(
     49,
     y + 288,
-    d.terms || "Payment due on receipt",
+    payment && (!d.terms || d.terms === "Payment due on receipt")
+      ? "Payment received in full."
+      : d.terms || "Payment due on receipt",
     8,
     false,
     ink,

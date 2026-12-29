@@ -50,12 +50,36 @@ export const invoiceSchema = z
 export type Line = z.infer<typeof fields>;
 export type Invoice = z.infer<typeof invoiceSchema>;
 export type Summary = {
+  contact: string;
+  paid: string | null;
+  method: string | null;
+  reference: string | null;
+  recipient: string | null;
+  mailId: string | null;
+  mailStatus: "Queued" | "Sent" | "Failed" | null;
+  mailed: string | null;
   serial: string;
   customer: string;
   date: string;
   total: string;
   awb: string;
 };
+export const paymentMethods = [
+  "M-PESA",
+  "Bank transfer",
+  "Cash",
+  "Other",
+] as const;
+export function matchesFullAmount(input: unknown, expectedCents: number) {
+  if (typeof input !== "string" || !/^\d{1,14}(\.\d{1,2})?$/.test(input))
+    return false;
+  const [whole, fraction = ""] = input.split(".");
+  return (
+    Number.isSafeInteger(expectedCents) &&
+    expectedCents > 0 &&
+    Number(whole + fraction.padEnd(2, "0")) === expectedCents
+  );
+}
 export function cents(value: string) {
   return Math.round(Number(value) * 100);
 }

@@ -223,3 +223,19 @@ CREATE TABLE IF NOT EXISTS freight.invoices (
 );
 GRANT SELECT,INSERT ON freight.invoices TO deltex_freight_app;
 GRANT USAGE ON SEQUENCE freight.invoices_serial_seq TO deltex_freight_app;
+CREATE UNIQUE INDEX IF NOT EXISTS invoice_amount ON freight.invoices(serial,total_cents);
+CREATE TABLE IF NOT EXISTS freight.invoice_payments (
+ serial bigint PRIMARY KEY,
+ total_cents bigint NOT NULL,
+ FOREIGN KEY(serial,total_cents) REFERENCES freight.invoices(serial,total_cents),
+ method text NOT NULL CHECK(method IN ('M-PESA','Bank transfer','Cash','Other')),
+ reference text NOT NULL CHECK(length(trim(reference)) BETWEEN 3 AND 80),
+ recorded timestamptz NOT NULL DEFAULT now(),
+ actor text NOT NULL, pdf bytea NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS invoice_reference ON freight.invoice_payments(upper(trim(reference)));
+GRANT SELECT,INSERT ON freight.invoice_payments TO deltex_freight_app;
+CREATE INDEX IF NOT EXISTS invoice_mail_history ON freight.mail ((payload->>'invoice'),created DESC) WHERE kind='Invoice';
+CREATE UNIQUE INDEX IF NOT EXISTS confirmed_order_reference
+ ON freight.orders (upper(trim(data#>>'{receipt,reference}')))
+ WHERE data#>>'{receipt,clearedCents}' IS NOT NULL;

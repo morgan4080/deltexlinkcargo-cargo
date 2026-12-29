@@ -1,5 +1,6 @@
 import { money } from "./freight";
 type Payload = {
+  invoice?: string;
   site?: string;
   code?: string;
   name?: string;

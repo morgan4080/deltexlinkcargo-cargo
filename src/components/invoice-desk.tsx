@@ -1,6 +1,8 @@
 "use client";
 import { useState, useRef, useEffect, type FormEvent } from "react";
-import { saveInvoice } from "@/app/manage/invoice-action";
+import { saveInvoice, invoiceAction } from "@/app/manage/invoice-action";
+import { useRouter } from "next/navigation";
+import { paymentMethods } from "@/lib/invoice";
 import { amount, kes, total, type Line, type Summary } from "@/lib/invoice";
 import "./invoice.css";
 const blank = (): Line => ({
@@ -30,6 +32,178 @@ function Download({ serial }: { serial: string }) {
     >
       Download PDF ↓
     </a>
+  );
+}
+function InvoiceRecord({ i }: { i: Summary }) {
+  const [panel, setPanel] = useState<"payment" | "email" | null>(null);
+  const [feedback, setFeedback] = useState<{
+    message?: string;
+    error?: string;
+  }>({});
+  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const total = kes(Number(i.total));
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy || !panel) return;
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);
+    try {
+      const result = await invoiceAction(i.serial, {
+        ...fields,
+        action: panel,
+        last: i.mailId ?? "",
+      });
+      setFeedback(result);
+      if (!result.error) setPanel(null);
+    } catch {
+      setFeedback({
+        error: "Refresh to check the latest status before trying again.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <article className="invoice-record">
+      <div>
+        <strong>{i.customer}</strong>
+        <small>
+          DLC55-{i.serial} · {i.date}
+          {i.awb ? " · " + i.awb : ""}
+        </small>
+        {i.paid && (
+          <small>
+            {i.method} · {i.reference} · {i.paid} EAT
+          </small>
+        )}
+        {i.mailStatus && (
+          <small>
+            Email {i.mailStatus.toLowerCase()} · {i.recipient}
+            {i.mailed ? " · " + i.mailed + " EAT" : ""}
+          </small>
+        )}
+      </div>
+      <div>
+        <b>{total}</b>
+        <small>{i.paid ? "Paid in full" : "Unpaid"}</small>
+      </div>
+      <Download serial={i.serial} />
+      <div className="invoice-actions">
+        {i.mailStatus === "Queued" ? (
+          <button
+            type="button"
+            onClick={() => {
+              setFeedback({});
+              router.refresh();
+            }}
+          >
+            Refresh email status
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            aria-expanded={panel === "email"}
+            onClick={() => {
+              setFeedback({});
+              setPanel(panel === "email" ? null : "email");
+            }}
+          >
+            Email invoice
+          </button>
+        )}
+        {!i.paid && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-expanded={panel === "payment"}
+            onClick={() => {
+              setFeedback({});
+              setPanel(panel === "payment" ? null : "payment");
+            }}
+          >
+            Record full payment
+          </button>
+        )}
+      </div>
+      {panel && (
+        <form key={panel} className="invoice-action" onSubmit={submit}>
+          <fieldset disabled={busy}>
+            {panel === "email" ? (
+              <>
+                <label>
+                  Client email
+                  <input
+                    name="recipient"
+                    type="email"
+                    required
+                    maxLength={254}
+                    defaultValue={
+                      i.recipient || (i.contact?.includes("@") ? i.contact : "")
+                    }
+                  />
+                </label>
+                <small>
+                  Check the recipient before sending the{" "}
+                  {i.paid ? "paid" : "unpaid"} invoice for {i.customer}. The PDF
+                  includes billing and shipment details.
+                </small>
+              </>
+            ) : (
+              <>
+                <div className="invoice-fields">
+                  <label>
+                    Cleared amount (KES)
+                    <input
+                      name="amount"
+                      type="number"
+                      inputMode="decimal"
+                      required
+                      step="0.01"
+                      min={Number(i.total) / 100}
+                      max={Number(i.total) / 100}
+                    />
+                  </label>
+                  <label>
+                    Payment method
+                    <select name="method" required defaultValue="">
+                      <option value="">Select method</option>
+                      {paymentMethods.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Transaction reference
+                    <input
+                      name="reference"
+                      minLength={3}
+                      maxLength={80}
+                      required
+                    />
+                  </label>
+                </div>
+                <small>
+                  Verify the full {total} against the payment record. This
+                  creates a permanent payment entry. Partial payments are not
+                  accepted.
+                </small>
+              </>
+            )}
+            <button className="primary" disabled={busy}>
+              {busy
+                ? "Saving…"
+                : panel === "email"
+                  ? "Send PDF by email"
+                  : "Confirm full payment"}
+            </button>
+          </fieldset>
+        </form>
+      )}
+      {feedback.error && <p role="alert">{feedback.error}</p>}
+      {feedback.message && <p role="status">{feedback.message}</p>}
+    </article>
   );
 }
 export function InvoiceDesk({ history }: { history: Summary[] }) {
@@ -227,7 +401,7 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
             </div>
             <small>
               Generates an unpaid PDF with the active KES bank and Paybill
-              details. No email is sent.
+              details. Email the PDF from invoice history after saving.
             </small>
             {error && <p role="alert">{error}</p>}
           </fieldset>
@@ -255,17 +429,7 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
           </p>
         )}
         {results.slice(0, limit).map((i) => (
-          <article key={i.serial} className="invoice-record">
-            <div>
-              <strong>{i.customer}</strong>
-              <small>
-                DLC55-{i.serial} · {i.date}
-                {i.awb ? " · " + i.awb : ""}
-              </small>
-            </div>
-            <b>{kes(Number(i.total))}</b>
-            <Download serial={i.serial} />
-          </article>
+          <InvoiceRecord key={i.serial} i={i} />
         ))}
         {limit < results.length && (
           <button type="button" onClick={() => setLimit(limit + 15)}>

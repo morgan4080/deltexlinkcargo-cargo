@@ -69,6 +69,7 @@ export async function deliver(
     text: string;
     html?: string;
     reply_to?: string;
+    attachments?: { filename: string; content: Buffer }[];
   },
   token: string,
 ) {
@@ -93,7 +94,14 @@ export async function deliver(
       "Content-Type": "application/json",
       "Idempotency-Key": token,
     },
-    body: JSON.stringify({ from: env.MAIL_FROM, ...message }),
+    body: JSON.stringify({
+      from: env.MAIL_FROM,
+      ...message,
+      attachments: message.attachments?.map((a) => ({
+        filename: a.filename,
+        content: a.content.toString("base64"),
+      })),
+    }),
   });
   if (!response.ok || !(await response.json()).id)
     throw Error("Mail service unavailable");
