@@ -211,3 +211,15 @@ ALTER TABLE freight.email_challenges ADD COLUMN IF NOT EXISTS site text;
 GRANT SELECT,INSERT,UPDATE,DELETE ON freight.email_challenges TO deltex_freight_app;
 CREATE TABLE IF NOT EXISTS freight.password_changes(account text PRIMARY KEY, changed timestamptz NOT NULL DEFAULT now());
 GRANT SELECT,INSERT,UPDATE ON freight.password_changes TO deltex_freight_app;
+
+CREATE TABLE IF NOT EXISTS freight.invoices (
+  serial bigint GENERATED ALWAYS AS IDENTITY (START WITH 1800000000) PRIMARY KEY,
+  request_id uuid UNIQUE NOT NULL,
+  issued timestamptz NOT NULL DEFAULT now(),
+  author text NOT NULL,
+  data jsonb NOT NULL,
+  total_cents bigint NOT NULL CHECK(total_cents > 0),
+  pdf bytea NOT NULL
+);
+GRANT SELECT,INSERT ON freight.invoices TO deltex_freight_app;
+GRANT USAGE ON SEQUENCE freight.invoices_serial_seq TO deltex_freight_app;

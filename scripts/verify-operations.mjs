@@ -226,6 +226,55 @@ const a = user("alice"),
     await assert.rejects(submit(c, "product", goods));
     await assert.rejects(submit(o, "method", method));
     await submit(a, "method", method);
+    const {
+      invoiceList,
+      issueInvoice,
+      downloadInvoice,
+    } = require("../src/lib/invoice-store.ts");
+    const charge = {
+      awb: "",
+      destination: "Nairobi",
+      pcs: "1",
+      kg: "19",
+      basis: "kg",
+      price: "1416",
+      description: "Air freight",
+    };
+    const draft = {
+      requestId: randomUUID(),
+      customer: "Test buyer",
+      contact: "",
+      address: "",
+      rep: "",
+      via: "Air",
+      awb: "Test",
+      terms: "",
+      lines: [charge],
+    };
+    await assert.rejects(issueInvoice(o, draft), /Access denied/);
+    await assert.rejects(invoiceList(c), /Access denied/);
+    assert((await issueInvoice(a, { ...draft, lines: [] })).error);
+    const [invoice, retry] = await Promise.all([
+      issueInvoice(a, draft),
+      issueInvoice(a, draft),
+    ]);
+    assert(invoice.serial);
+    assert.equal(invoice.serial, retry.serial);
+    const archived = await invoiceList(a);
+    assert.equal(archived.length, 1);
+    assert.equal(archived[0].total, "2690400");
+    assert.equal(await downloadInvoice(c, invoice.serial), null);
+    const pdf = await downloadInvoice(a, invoice.serial);
+    assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+    const { total } = require("../src/lib/invoice.ts");
+    assert.equal(
+      total([
+        { ...charge, basis: "piece", pcs: "3", price: "1.25" },
+        { ...charge, basis: "flat", price: "2.50" },
+        { ...charge, kg: "0.50", price: "0.01" },
+      ]),
+      626,
+    );
     await submit(a, "product", goods);
     const first = async (table) =>
       (await db().query("SELECT * FROM freight." + table + " LIMIT 1")).rows[0];
@@ -863,6 +912,15 @@ const a = user("alice"),
     assert(captures.some((m) => m.text.includes("https://" + uk + "/account")));
     assert(captures.some((m) => m.text.includes("https://" + uk + "/login")));
     const deliveredCount = sent.length;
+    assert(captures.some((m) => m.bcc?.includes("a@example.invalid")));
+    assert(
+      captures
+        .filter((m) => m.bcc)
+        .every((m) =>
+          m.bcc.every((address) => address !== "b@example.invalid"),
+        ),
+    );
+    assert.deepEqual(await downloadInvoice(a, invoice.serial), pdf);
     assert(deliveredCount > 11);
     assert(sent.some((s) => s.includes("Payment needs review")));
     const {

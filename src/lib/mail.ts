@@ -6,6 +6,17 @@ import { customerEmail } from "./customer-email";
 import { createHash } from "node:crypto";
 import type { ContactInfo } from "./content";
 import { z } from "zod";
+import { db } from "./operations";
+export async function adminCopies(primary: string) {
+  const { rows } = await db().query<{ email: string }>(
+    `SELECT DISTINCT lower(email) AS email FROM freight.identities
+     JOIN freight.staff_access USING(account)
+     WHERE kind='staff' AND role='administrator' AND lower(email)<>lower($1)
+     ORDER BY 1`,
+    [primary.trim()],
+  );
+  return rows.length ? { bcc: rows.map((row) => row.email) } : {};
+}
 export const inquiry = z
   .object({
     key: z.literal("contact"),
@@ -53,6 +64,7 @@ export function publicConfig(): ContactInfo {
 export async function deliver(
   message: {
     to: string[];
+    bcc?: string[];
     subject: string;
     text: string;
     html?: string;
@@ -98,6 +110,7 @@ export async function sendInquiry(
   await deliver(
     {
       to: [recipient],
+      ...(await adminCopies(recipient)),
       reply_to: email,
       subject: "New commercial inquiry",
       text: body,

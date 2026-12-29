@@ -14,6 +14,6 @@ export default function Page(props: PageProps<"/manage/[section]">) {
 }
 async function Section(props: PageProps<"/manage/[section]">) {
   const { section } = await props.params;
-  if (!["products", "payments", "fx"].includes(section)) notFound();
+  if (!["products", "payments", "fx", "invoices"].includes(section)) notFound();
   return <PortalCommerce section={section} searchParams={props.searchParams} />;
 }

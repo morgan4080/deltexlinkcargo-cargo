@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { workspace } from "@/lib/access";
-import { roleFor, db } from "@/lib/operations";
+import { roleFor, db, type Account } from "@/lib/operations";
 import { getProfile } from "@/lib/profile";
 import type { Order, Payment } from "@/lib/commerce";
 import { Orders, Editor } from "./commerce";
@@ -10,11 +10,14 @@ import { FxManager } from "./fx-manager";
 import { CustomerWarehouses } from "./customer-warehouses";
 import { locationFields, type LocationRecord } from "@/lib/locations";
 import { Inventory } from "./inventory";
+import { InvoiceDesk } from "./invoice-desk";
+import { invoiceList } from "@/lib/invoice-store";
 import "@/app/workspace.css";
 import "@/app/commerce.css";
 import "@/app/management.css";
 export type Query = Record<string, string | string[] | undefined>;
 const tools = [
+  ["invoices", "Invoices", "Create shipping invoices and download saved PDFs."],
   [
     "products",
     "Product listings",
@@ -34,7 +37,15 @@ const views = [
   ["warehouses", "Warehouses"],
   ["notifications", "Notifications"],
 ];
-async function Settings({ section, query }: { section: string; query: Query }) {
+async function Settings({
+  section,
+  query,
+  account,
+}: {
+  section: string;
+  query: Query;
+  account: Account;
+}) {
   if (section === "manage")
     return (
       <div className="manage-tiles">
@@ -48,6 +59,9 @@ async function Settings({ section, query }: { section: string; query: Query }) {
       </div>
     );
   if (section === "products") return <Inventory query={query} />;
+  if (section === "invoices") {
+    return <InvoiceDesk history={await invoiceList(account)} />;
+  }
   if (section === "fx") return <FxManager />;
   if (section !== "payments") notFound();
   const { rows } = await db().query<Payment>(
@@ -246,7 +260,7 @@ export async function PortalCommerce({
                 </Link>
               ))}
             </nav>
-            <Settings section={section} query={query} />
+            <Settings section={section} query={query} account={account} />
           </>
         ) : (
           <>

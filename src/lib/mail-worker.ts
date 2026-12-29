@@ -2,7 +2,7 @@ import "server-only";
 import { siteOrigin } from "./site";
 import { db } from "./operations";
 import { customerEmail, type CustomerMail } from "./customer-email";
-import { deliver, mailEnabled } from "./mail";
+import { adminCopies, deliver, mailEnabled } from "./mail";
 import { createHash } from "node:crypto";
 export async function dispatchBatch() {
   // Lease a message at a time. Multiple workers may share the database.
@@ -36,7 +36,13 @@ export async function dispatchBatch() {
       }
       const body = customerEmail(row, siteOrigin(row.payload.site, signupSite));
       await deliver(
-        { to: [row.recipient], ...body },
+        {
+          to: [row.recipient],
+          ...(row.kind.startsWith("Staff ")
+            ? await adminCopies(row.recipient)
+            : {}),
+          ...body,
+        },
         createHash("sha256")
           .update("deltex:" + row.id)
           .digest("hex"),

@@ -96,6 +96,7 @@ export function PortalMenu({
               <>
                 <Entry href="/manage" name="Manage" />
                 <Entry href="/manage/products" name="Product listings" />
+                <Entry href="/manage/invoices" name="Invoices" />
                 <Entry href="/manage/payments" name="Payment settings" />
                 <Entry href="/manage/fx" name="Exchange rates" />
               </>

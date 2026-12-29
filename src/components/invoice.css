@@ -1,0 +1,107 @@
+.invoice-desk {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.invoice-row,
+.invoice-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+.invoice-fields,
+.invoice-numbers,
+.invoice-record {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.invoice-fields label:nth-child(7) {
+  grid-column: 1/-1;
+}
+.invoice-numbers {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(140px, 1.15fr);
+  align-items: end;
+}
+.invoice-numbers > div {
+  padding-bottom: 10px;
+  text-align: right;
+}
+.invoice-desk .invoice-line {
+  padding: 18px 20px;
+  background: var(--mist);
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.invoice-desk .invoice-line button,
+.invoice-desk .add-charge,
+.invoice-desk a,
+.invoice-desk [role="alert"] {
+  color: var(--scarlet-dark);
+  font-weight: 650;
+}
+.invoice-desk a:hover {
+  text-decoration: underline;
+}
+.invoice-total,
+.invoice-record {
+  border-top: 1px solid #d9dbe7;
+  padding: 16px 0;
+  margin-top: 10px;
+}
+.invoice-total output {
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.invoice-desk .invoice-total .primary {
+  margin: 0;
+}
+.invoice-record {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px 26px;
+}
+.invoice-row input[type="search"] {
+  max-width: 340px;
+}
+.invoice-saved {
+  padding: 18px 24px;
+  background: #dbf7ec;
+  border-radius: 16px;
+  margin-bottom: 16px;
+  color: #064f42;
+  font-weight: 600;
+}
+@media (max-width: 850px) {
+  .invoice-fields,
+  .invoice-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .invoice-numbers > div,
+  .invoice-fields label:last-child {
+    grid-column: 1/-1;
+  }
+  .invoice-record {
+    grid-template-columns: 1fr auto;
+  }
+  .invoice-record > div {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 580px) {
+  .invoice-fields,
+  .invoice-record {
+    grid-template-columns: 1fr;
+  }
+  .invoice-desk .invoice-line {
+    padding: 14px;
+  }
+  .invoice-total .primary {
+    width: 100%;
+  }
+  .invoice-numbers {
+    gap: 0 10px;
+  }
+}
