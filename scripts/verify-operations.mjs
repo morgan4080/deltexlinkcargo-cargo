@@ -867,6 +867,7 @@ const a = user("alice"),
     assert(sent.some((s) => s.includes("Payment needs review")));
     const {
       requestCode,
+      codeTiming,
       finishAccess,
     } = require("../src/lib/customer-access.ts");
     process.env.ACCOUNT_BRIDGE_SECRET = randomUUID();
@@ -900,7 +901,8 @@ const a = user("alice"),
         "Test",
         false,
       );
-    assert.match(await attempt("reset", captured), /incorrect/);
+    assert.match(await attempt("reset", captured), /No active code/);
+    assert((await codeTiming(address, "signup")).expiresAt > Date.now());
     for (let n = 0; n < 5; n++)
       assert.match(await attempt("signup", "000000"), /incorrect/);
     assert.match(await attempt("signup", captured), /incorrect/);
@@ -908,6 +910,17 @@ const a = user("alice"),
       "UPDATE freight.email_challenges SET issued=now()-interval '11 minutes',attempts=0",
     );
     assert.match(await attempt("signup", captured), /expired/);
+    const oldCode = captured;
+    assert(await requestCode(address, "signup", uk));
+    if (oldCode !== captured)
+      assert.match(await attempt("signup", oldCode), /incorrect/);
+    global.fetch = async (url, opts) => {
+      assert(url.endsWith("/api/customer-access"));
+      assert.equal(JSON.parse(opts.body).email, address);
+      return Response.json({ account: "verified-test" });
+    };
+    assert.equal(await attempt("signup", captured), "");
+    assert.match(await attempt("signup", captured), /No active code/);
     for (const kind of emailEvents) {
       const m = customerEmail(
         { kind, payload: { account: "a", name: "<b>customer</b>" } },

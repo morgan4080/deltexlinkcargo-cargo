@@ -56,6 +56,24 @@ export async function requestCode(
   await deliver({ to: [email], ...body }, randomUUID());
   return true;
 }
+export async function codeTiming(email: string, purpose: Purpose) {
+  const { rows } = await db().query(
+    `SELECT issued + interval '10 minutes' AS expires,
+            issued <= now() - interval '10 minutes' AS expired,
+            attempts >= 5 AS locked, digest = '' AS used
+       FROM freight.email_challenges WHERE email=$1 AND purpose=$2`,
+    [email, purpose],
+  );
+  const row = rows[0];
+  return {
+    expiresAt:
+      row && !row.used && !row.locked
+        ? (row.expires.getTime() as number)
+        : null,
+    expired: !!row?.expired,
+    locked: !!row?.locked,
+  };
+}
 export async function finishAccess(
   email: string,
   purpose: Purpose,
@@ -71,8 +89,16 @@ export async function finishAccess(
  RETURNING digest='' AS valid,site`,
     [email, purpose, digest(email, purpose, code)],
   );
-  if (!used.rows[0]?.valid)
-    return "That code is incorrect or expired. Request a new one if needed.";
+  if (!used.rows[0]?.valid) {
+    const timing = await codeTiming(email, purpose);
+    if (timing.expired)
+      return "Your code expired. Select Resend code to get a new one.";
+    if (timing.locked)
+      return "Too many incorrect attempts. Request a new code.";
+    if (!timing.expiresAt)
+      return "No active code for this step. Request a new code.";
+    return "That code is incorrect. Enter the six digits from the latest email.";
+  }
   const result = await fetch(
     (process.env.STRAPI_URL || "http://127.0.0.1:1337") +
       "/api/customer-access",

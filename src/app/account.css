@@ -146,6 +146,16 @@
   accent-color: var(--scarlet-dark);
   margin: 2px 0;
 }
+.account-card .code-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: -12px 0 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
 .account-card .resend {
   display: block;
   color: var(--scarlet-dark);

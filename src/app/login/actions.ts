@@ -61,10 +61,10 @@ export async function signOut() {
   redirect("/");
 }
 
-import { requestCode, finishAccess } from "@/lib/customer-access";
+import { requestCode, finishAccess, codeTiming } from "@/lib/customer-access";
 import { z } from "zod";
 export async function customerAccess(
-  _: { email: string; message: string },
+  previous: { email: string; message: string; expiresAt: number | null },
   data: FormData,
 ) {
   const email = String(data.get("email") || "")
@@ -75,10 +75,15 @@ export async function customerAccess(
   const verify = data.get("stage") === "verify";
   const failure = (message: string) => ({
     email: verify ? email : "",
+    expiresAt: verify ? previous.expiresAt : null,
     message,
   });
   if (!z.email().max(254).safeParse(email).success)
-    return { email: "", message: "Enter a valid email address." };
+    return {
+      email: "",
+      expiresAt: null,
+      message: "Enter a valid email address.",
+    };
   try {
     if (!verify || data.get("resend")) {
       const ok = await requestCode(
@@ -86,11 +91,15 @@ export async function customerAccess(
         purpose,
         siteFromHost((await headers()).get("host")),
       );
+      const { expiresAt, expired } = await codeTiming(email, purpose);
       return {
         email,
+        expiresAt: expired ? null : expiresAt,
         message: ok
-          ? "Check your inbox for a six-digit code. It expires in 10 minutes."
-          : "Please wait a minute before requesting another code. You can request up to five per hour.",
+          ? "Check your inbox. Only the latest six-digit code works for 10 minutes."
+          : expiresAt && !expired
+            ? "No new code was sent. Use the latest code or wait before requesting another."
+            : "No code was sent. Try again later. You can request one per minute and five per hour.",
       };
     }
     const code = String(data.get("code") || "").trim(),
@@ -116,7 +125,13 @@ export async function customerAccess(
       name,
       data.get("updates") === "on",
     );
-    if (error) return failure(error);
+    if (error) {
+      const timing = await codeTiming(email, purpose);
+      return {
+        ...failure(error),
+        expiresAt: timing.expired ? null : timing.expiresAt,
+      };
+    }
   } catch {
     return failure(
       "We couldn’t complete that step. Please try again or contact info@deltexlinkcargo.com.",
