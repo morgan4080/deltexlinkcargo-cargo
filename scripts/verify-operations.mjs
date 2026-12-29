@@ -1093,6 +1093,37 @@ const a = user("alice"),
       requestId: randomUUID(),
     });
     assert((await manageInvoice(a, another.serial, paymentInput)).error);
+    const { seedUkTransfers } = require("../src/lib/uk-transfers.ts");
+    await seedUkTransfers();
+    await seedUkTransfers();
+    const gbpDraft = {
+      ...draft,
+      requestId: randomUUID(),
+      currency: "GBP",
+      exchangeRate: "162.125",
+    };
+    const { convertedCents } = require("../src/lib/invoice.ts");
+    assert.equal(convertedCents(4, "162.125"), 649);
+    for (const exchangeRate of ["", undefined, "0", "-1", "1.123456789"])
+      assert((await issueInvoice(a, { ...gbpDraft, exchangeRate })).error);
+    const gbp = await issueInvoice(a, gbpDraft);
+    assert(gbp.serial);
+    const entry = (await invoiceList(a)).find((r) => r.serial === gbp.serial);
+    assert.equal(entry.currency, "GBP");
+    assert.equal(entry.exchangeRate, "162.125");
+    const bank = {
+      ...paymentInput,
+      method: "Bank transfer",
+      reference: "UK-123",
+    };
+    assert(
+      (await manageInvoice(a, gbp.serial, { ...bank, amount: "26903.99" }))
+        .error,
+    );
+    assert(
+      (await manageInvoice(a, gbp.serial, { ...bank, method: "M-PESA" })).error,
+    );
+    assert((await manageInvoice(a, gbp.serial, bank)).message);
     assert(deliveredCount > 11);
     assert(sent.some((s) => s.includes("Payment needs review")));
     const {

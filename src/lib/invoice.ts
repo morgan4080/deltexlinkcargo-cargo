@@ -1,3 +1,4 @@
+import { currencies } from "./commerce";
 import { z } from "zod";
 
 const field = (n: number) =>
@@ -33,6 +34,14 @@ const line = fields.refine(
 );
 export const invoiceSchema = z
   .object({
+    currency: z.enum(currencies).default("KES"),
+    exchangeRate: z
+      .string()
+      .regex(
+        /^\d{1,7}(\.\d{1,8})?$/,
+        "Enter a positive exchange rate with up to eight decimal places.",
+      )
+      .optional(),
     requestId: z.uuid(),
     customer: field(80).min(1, "Enter the customer name."),
     contact: field(90),
@@ -44,12 +53,28 @@ export const invoiceSchema = z
     lines: z.array(line).min(1).max(100),
   })
   .refine(
+    (v) =>
+      v.currency === "KES"
+        ? Number(v.exchangeRate ?? 1) === 1
+        : Number(v.exchangeRate) > 0,
+    "Enter a valid exchange rate for the invoice currency.",
+  )
+  .refine(
+    (v) =>
+      v.currency === "KES" ||
+      !v.exchangeRate ||
+      convertedCents(total(v.lines), v.exchangeRate) > 0,
+    "The KES equivalent must be positive and within range.",
+  )
+  .refine(
     (v) => total(v.lines) <= 999999999999,
-    "Invoice exceeds KSh 9,999,999,999.99.",
+    "Invoice exceeds 9,999,999,999.99.",
   );
 export type Line = z.infer<typeof fields>;
 export type Invoice = z.infer<typeof invoiceSchema>;
 export type Summary = {
+  currency: Invoice["currency"];
+  exchangeRate: string | null;
   contact: string;
   paid: string | null;
   method: string | null;
@@ -98,9 +123,20 @@ export function amount(l: Line) {
 export function total(lines: Line[]) {
   return lines.reduce((sum, l) => sum + amount(l), 0);
 }
-export function kes(n: number) {
+// Round the invoice total once at the stored decimal rate.
+export function convertedCents(value: number, rate: string) {
+  if (!Number.isSafeInteger(value) || !/^\d{1,7}(\.\d{1,8})?$/.test(rate))
+    return NaN;
+  const [whole, fraction = ""] = rate.split(".");
+  const scaled = BigInt(whole + fraction.padEnd(8, "0"));
+  const result = Number(
+    (BigInt(value) * scaled + BigInt(50000000)) / BigInt(100000000),
+  );
+  return Number.isSafeInteger(result) ? result : NaN;
+}
+export function invoiceMoney(n: number, currency = "KES") {
   return Number.isFinite(n)
-    ? "KSh " +
+    ? (currency === "KES" ? "KSh " : currency + " ") +
         (n / 100).toLocaleString("en-GB", {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,

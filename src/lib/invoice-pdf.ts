@@ -1,6 +1,13 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import { readFile } from "node:fs/promises";
-import { amount, cents, kes, total, type Invoice } from "./invoice";
+import {
+  amount,
+  cents,
+  invoiceMoney,
+  convertedCents,
+  total,
+  type Invoice,
+} from "./invoice";
 import type { Method } from "./commerce";
 
 const terms =
@@ -12,6 +19,8 @@ export async function invoicePdf(
   methods: Method[],
   payment?: { date: string; method: string; reference: string },
 ) {
+  const currency = d.currency ?? "KES";
+  const money = (value: number) => invoiceMoney(value, currency);
   const doc = await PDFDocument.create();
   doc.setTitle("Invoice DLC55-" + serial);
   const regular = await doc.embedFont(StandardFonts.Helvetica),
@@ -87,7 +96,7 @@ export async function invoicePdf(
     text(54, 142, "+254 714 076 995", 8.6, true);
     text(571, 90, "Invoice #: DLC55-" + serial, 9.6, true, ink, "right");
     text(571, 104, "Invoice Date: " + date, 9, false, ink, "right");
-    text(571, 118, "Currency: KES", 9, false, ink, "right");
+    text(571, 118, "Currency: " + currency, 9, false, ink, "right");
     page.drawRectangle({
       x: 527,
       y: 707,
@@ -144,8 +153,8 @@ export async function invoicePdf(
       "Destination",
       "PCS",
       "KGS",
-      "Unit Price (KES)",
-      "Amount (KES)",
+      "Unit Price (" + currency + ")",
+      "Amount (" + currency + ")",
     ].forEach((title, i) =>
       text(
         (edges[i] + edges[i + 1]) / 2,
@@ -167,9 +176,9 @@ export async function invoicePdf(
       line.destination,
       line.pcs,
       Number(line.kg).toFixed(2),
-      kes(cents(line.price)) +
+      money(cents(line.price)) +
         (line.basis === "kg" ? "" : line.basis === "piece" ? " / pc" : " flat"),
-      kes(amount(line)),
+      money(amount(line)),
     ];
     const rows = cells.map((c, j) =>
       j === 1 || j === 2 ? wrap(c, edges[j + 1] - edges[j] - 8, 9) : [c],
@@ -202,7 +211,7 @@ export async function invoicePdf(
         [
           payment.method + " · " + payment.date,
           "Reference: " + payment.reference,
-          "Received: " + kes(total(d.lines)),
+          "Received: " + money(total(d.lines)),
         ],
       ]
     : methods.map((m) =>
@@ -211,8 +220,10 @@ export async function invoicePdf(
               m.provider.startsWith(m.name)
                 ? m.provider
                 : m.name + " — " + m.provider,
-              "Acc Name: " + m.instructions,
-              "Acc No: " + m.account,
+              ...m.instructions.split(/\r?\n/),
+              ...(m.account.startsWith("IBAN ")
+                ? m.account.split(" · ")
+                : ["Acc No: " + m.account]),
             ]
           : [
               m.instructions || m.name,
@@ -227,14 +238,30 @@ export async function invoicePdf(
     Math.max(0, ...paymentLines.map((lines) => lines.length - 3)) * 13;
   if (extra > 215) throw Error("Payment details too long");
   if (y + 320 + extra > 790) y = header(true);
-  const sum = kes(total(d.lines));
+  const sum = money(total(d.lines));
+  if (currency !== "KES" && d.exchangeRate) {
+    text(
+      49,
+      y + 27,
+      "1 " + currency + " = " + d.exchangeRate + " KES",
+      9,
+      true,
+    );
+    text(
+      49,
+      y + 45,
+      "KES equivalent (reference only): " +
+        invoiceMoney(convertedCents(total(d.lines), d.exchangeRate)),
+      9,
+    );
+  }
   ["Subtotal:", "Total:", "Balance Due:"].forEach((label, i) => {
     const color = i === 1 ? red : ink;
     text(381, y + 27 + i * 18, label, 10, i === 1, color);
     text(
       576,
       y + 27 + i * 18,
-      payment && i === 2 ? kes(0) : sum,
+      payment && i === 2 ? money(0) : sum,
       10,
       i === 1,
       color,

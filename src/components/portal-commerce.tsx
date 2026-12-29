@@ -12,6 +12,7 @@ import { Monitoring } from "./monitoring";
 import { CustomerWarehouses } from "./customer-warehouses";
 import { locationFields, type LocationRecord } from "@/lib/locations";
 import { Inventory } from "./inventory";
+import { fxRows } from "@/lib/pricing-store";
 import { InvoiceDesk } from "./invoice-desk";
 import { invoiceList } from "@/lib/invoice-store";
 import "@/app/workspace.css";
@@ -68,7 +69,17 @@ async function Settings({
   if (section === "products") return <Inventory query={query} />;
   if (section === "monitoring") return <Monitoring />;
   if (section === "invoices") {
-    return <InvoiceDesk history={await invoiceList(account)} />;
+    const history = await invoiceList(account);
+    const { rows } = await db().query<{ data: Payment["data"] }>(
+      "SELECT data FROM freight.payment_methods WHERE active AND data->>'kind' IN ('Bank','Paybill') ORDER BY data->>'kind',id",
+    );
+    return (
+      <InvoiceDesk
+        history={history}
+        rates={await fxRows()}
+        methods={rows.map((r) => r.data)}
+      />
+    );
   }
   if (section === "fx") {
     const schedule = await scheduleInfo();

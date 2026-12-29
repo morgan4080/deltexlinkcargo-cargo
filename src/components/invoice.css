@@ -127,3 +127,22 @@
     gap: 0 10px;
   }
 }
+.invoice-fx,
+.invoice-banks {
+  background: var(--mist);
+  padding: 16px 20px;
+  border-radius: 16px;
+  margin: 12px 0;
+  align-items: center;
+}
+.invoice-banks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.invoice-desk .invoice-fx input:read-only {
+  background: transparent;
+}

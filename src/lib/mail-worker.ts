@@ -4,19 +4,19 @@ import { db } from "./operations";
 import { customerEmail, type CustomerMail } from "./customer-email";
 import { adminCopies, deliver, mailEnabled } from "./mail";
 import { createHash } from "node:crypto";
-import { kes } from "./invoice";
+import { invoiceMoney } from "./invoice";
 async function invoiceMessage(row: CustomerMail) {
   const serial = row.payload.invoice;
   if (!serial || !/^\d{1,18}$/.test(serial)) throw Error("Invalid invoice");
   const record = (
     await db().query(
-      `SELECT i.total_cents,p.recorded,coalesce(p.pdf,i.pdf) pdf FROM freight.invoices i LEFT JOIN freight.invoice_payments p USING(serial) WHERE serial=$1`,
+      `SELECT i.data->>'currency' currency,i.total_cents,p.recorded,coalesce(p.pdf,i.pdf) pdf FROM freight.invoices i LEFT JOIN freight.invoice_payments p USING(serial) WHERE serial=$1`,
       [serial],
     )
   ).rows[0];
   if (!record) throw Error("Missing invoice");
   const ref = "DLC55-" + serial,
-    amount = kes(Number(record.total_cents));
+    amount = invoiceMoney(Number(record.total_cents), record.currency ?? "KES");
   const status = record.recorded ? "Paid in full" : "Amount due";
   const instruction = record.recorded
     ? "Thank you for your payment. Your paid invoice is attached for your records. No further payment is due."

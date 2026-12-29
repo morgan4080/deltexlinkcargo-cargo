@@ -13,7 +13,7 @@ export async function invoiceList(account: Account) {
   return operation(account, async (sql, role) => {
     if (role !== "administrator") throw Error("Access denied");
     return (
-      await sql.query<Summary>(`SELECT i.serial::text, data->>'customer' customer, data->>'awb' awb, data->>'contact' contact, i.total_cents::text total,
+      await sql.query<Summary>(`SELECT i.serial::text, coalesce(data->>'currency','KES') currency, data->>'exchangeRate' "exchangeRate", data->>'customer' customer, data->>'awb' awb, data->>'contact' contact, i.total_cents::text total,
  to_char(issued AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY') date,
  to_char(p.recorded AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY HH24:MI') paid,p.method,p.reference,
  m.id "mailId",m.recipient,to_char(m.sent AT TIME ZONE 'Africa/Nairobi','DD-MM-YYYY HH24:MI') mailed,
@@ -48,16 +48,13 @@ export async function issueInvoice(account: Account, input: unknown) {
           };
     const methods = (
       await sql.query<{ data: Method }>(
-        `SELECT data FROM freight.payment_methods WHERE active AND data->>'currency'='KES' AND data->>'kind' IN ('Bank','Paybill') ORDER BY data->>'kind',id`,
+        `SELECT data FROM freight.payment_methods WHERE active AND data->>'currency'=$1 AND data->>'kind' IN ('Bank','Paybill') ORDER BY data->>'kind',id`,
+        [data.currency],
       )
     ).rows.map((r) => r.data);
-    if (
-      !methods.length ||
-      new Set(methods.map((m) => m.kind)).size !== methods.length
-    )
+    if (!methods.length || methods.length > 2)
       return {
-        error:
-          "Enable a KES bank or Paybill in Payment settings. Use at most one of each for invoicing.",
+        error: `Enable one or two bank or Paybill methods for ${data.currency} in Payment settings.`,
       };
     const { serial, date } = (
       await sql.query<{ serial: string; date: string }>(
@@ -76,7 +73,11 @@ export async function issueInvoice(account: Account, input: unknown) {
         account.username,
         role,
         "DLC55-" + serial,
-        { totalCents: amount, currency: "KES" },
+        {
+          totalCents: amount,
+          currency: data.currency,
+          exchangeRate: data.exchangeRate,
+        },
       ],
     );
     return { serial };
@@ -167,6 +168,8 @@ export async function manageInvoice(
       return { message: "Email queued. Refresh to check its status." };
     }
     if (row.recorded) return { error: "This invoice is already paid." };
+    if (action.method === "M-PESA" && (row.data.currency ?? "KES") !== "KES")
+      return { error: "M-PESA requires a KES invoice." };
     if (!matchesFullAmount(action.amount, Number(row.total_cents)))
       return { error: "The cleared amount must equal the full invoice total." };
     const pdf = await invoicePdf(row.data, serial, row.issued, [], {
@@ -190,7 +193,7 @@ export async function manageInvoice(
     await audit("Invoice paid in full", {
       method: action.method,
       totalCents: row.total_cents,
-      currency: "KES",
+      currency: row.data.currency ?? "KES",
     });
     return {
       message: "Paid in full. The paid PDF is ready to download or email.",

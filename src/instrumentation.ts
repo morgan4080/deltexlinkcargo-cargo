@@ -6,6 +6,8 @@ export async function register() {
     ) {
       const { migrateAptamil } = await import("./lib/aptamil-migration");
       await migrateAptamil();
+      const { seedUkTransfers } = await import("./lib/uk-transfers");
+      await seedUkTransfers();
       const { startFx } = await import("./lib/fx-job");
       startFx();
     }

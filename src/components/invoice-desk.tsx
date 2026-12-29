@@ -1,9 +1,19 @@
 "use client";
+import Link from "next/link";
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import { saveInvoice, invoiceAction } from "@/app/manage/invoice-action";
 import { useRouter } from "next/navigation";
 import { paymentMethods } from "@/lib/invoice";
-import { amount, kes, total, type Line, type Summary } from "@/lib/invoice";
+import { currencies, type Method } from "@/lib/commerce";
+import {
+  amount,
+  invoiceMoney,
+  convertedCents,
+  type Invoice,
+  total,
+  type Line,
+  type Summary,
+} from "@/lib/invoice";
 import "./invoice.css";
 const blank = (): Line => ({
   awb: "",
@@ -42,7 +52,7 @@ function InvoiceRecord({ i }: { i: Summary }) {
   }>({});
   const [busy, setBusy] = useState(false);
   const router = useRouter();
-  const total = kes(Number(i.total));
+  const total = invoiceMoney(Number(i.total), i.currency);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || !panel) return;
@@ -86,6 +96,11 @@ function InvoiceRecord({ i }: { i: Summary }) {
       </div>
       <div>
         <b>{total}</b>
+        {i.exchangeRate && i.currency !== "KES" && (
+          <small>
+            1 {i.currency} = {i.exchangeRate} KES
+          </small>
+        )}
         <small>{i.paid ? "Paid in full" : "Unpaid"}</small>
       </div>
       <Download serial={i.serial} />
@@ -154,7 +169,7 @@ function InvoiceRecord({ i }: { i: Summary }) {
               <>
                 <div className="invoice-fields">
                   <label>
-                    Cleared amount (KES)
+                    Cleared amount ({i.currency})
                     <input
                       name="amount"
                       type="number"
@@ -169,9 +184,11 @@ function InvoiceRecord({ i }: { i: Summary }) {
                     Payment method
                     <select name="method" required defaultValue="">
                       <option value="">Select method</option>
-                      {paymentMethods.map((m) => (
-                        <option key={m}>{m}</option>
-                      ))}
+                      {paymentMethods
+                        .filter((m) => i.currency === "KES" || m !== "M-PESA")
+                        .map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
                     </select>
                   </label>
                   <label>
@@ -206,7 +223,26 @@ function InvoiceRecord({ i }: { i: Summary }) {
     </article>
   );
 }
-export function InvoiceDesk({ history }: { history: Summary[] }) {
+export function InvoiceDesk({
+  history,
+  rates,
+  methods,
+}: {
+  history: Summary[];
+  rates: { currency: string; rate: number }[];
+  methods: Method[];
+}) {
+  const [currency, setCurrency] = useState<Invoice["currency"]>("KES");
+  const [rate, setRate] = useState("1");
+  const selected = methods.filter((m) => m.currency === currency);
+  const valid = selected.length > 0 && selected.length <= 2;
+  function changeCurrency(code: Invoice["currency"]) {
+    setCurrency(code);
+    const fx = rates.find((r) => r.currency === code);
+    setRate(
+      code === "KES" ? "1" : fx ? fx.rate.toFixed(8).replace(/\.?0+$/, "") : "",
+    );
+  }
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -248,6 +284,7 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
       setIssued(result.serial);
       requestId.current = "";
       form.reset();
+      changeCurrency("KES");
       setLines([blank()]);
       setQuery("");
       setLimit(15);
@@ -269,10 +306,45 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
       <section className="sheet">
         <div className="invoice-row">
           <h2>New invoice</h2>
-          <small>KES · Payment due on receipt</small>
+          <small>{currency} · Payment due on receipt</small>
         </div>
         <form onSubmit={submit}>
           <fieldset disabled={busy}>
+            <div className="invoice-fields invoice-fx">
+              <label>
+                Invoice currency
+                <select
+                  name="currency"
+                  value={currency}
+                  onChange={(e) =>
+                    changeCurrency(e.target.value as Invoice["currency"])
+                  }
+                >
+                  {currencies.map((code) => (
+                    <option key={code}>{code}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Exchange rate (KES per {currency})
+                <input
+                  name="exchangeRate"
+                  type="number"
+                  value={rate}
+                  readOnly={currency === "KES"}
+                  onChange={(e) => setRate(e.target.value)}
+                  min="0.00000001"
+                  step="0.00000001"
+                  max="9999999.99999999"
+                  required
+                  inputMode="decimal"
+                />
+              </label>
+              <small>
+                Enter prices in {currency}. Changing currency keeps the numbers
+                you entered. The rate applies only to this invoice.
+              </small>
+            </div>
             <div className="invoice-fields">
               {details.map(([name, label, max]) => (
                 <label key={name}>
@@ -351,7 +423,7 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
                       [
                         ["pcs", "Pieces"],
                         ["kg", "Weight (kg)"],
-                        ["price", "Unit price (KES)"],
+                        ["price", "Unit price (" + currency + ")"],
                       ] as const
                     ).map(([k, title]) => (
                       <label key={k}>
@@ -376,7 +448,7 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
                     ))}
                     <div>
                       <small>Amount</small>
-                      <strong>{kes(amount(line))}</strong>
+                      <strong>{invoiceMoney(amount(line), currency)}</strong>
                     </div>
                   </div>
                 </fieldset>
@@ -393,16 +465,38 @@ export function InvoiceDesk({ history }: { history: Summary[] }) {
             <div className="invoice-row invoice-total">
               <div>
                 <small>Total due</small>
-                <output>{kes(total(lines))}</output>
+                <output>{invoiceMoney(total(lines), currency)}</output>
+                {currency !== "KES" && (
+                  <small>
+                    KES equivalent for reference ·{" "}
+                    {invoiceMoney(convertedCents(total(lines), rate))}
+                  </small>
+                )}
               </div>
-              <button className="primary" disabled={busy}>
+              <button className="primary" disabled={busy || !valid}>
                 {busy ? "Generating…" : "Generate invoice"}
               </button>
             </div>
-            <small>
-              Generates an unpaid PDF with the active KES bank and Paybill
-              details. Email the PDF from invoice history after saving.
-            </small>
+            {valid ? (
+              <div className="invoice-banks">
+                {selected.map((m) => (
+                  <div key={m.name + m.account}>
+                    <strong>
+                      {m.name} · {currency}
+                    </strong>
+                    <small>{m.provider}</small>
+                    <small>{m.account}</small>
+                    <small>{m.instructions}</small>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p role="alert">
+                Enable one or two {currency} bank or Paybill methods in{" "}
+                <Link href="/manage/payments">Payment settings</Link> before
+                issuing.
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
           </fieldset>
         </form>
