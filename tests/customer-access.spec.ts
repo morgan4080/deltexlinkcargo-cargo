@@ -5,7 +5,9 @@ for (const area of ["portal", "staff"]) {
     page,
   }) => {
     await page.goto("/login?area=" + area);
-    const password = page.getByLabel("Password", { exact: true });
+    const password = page
+      .getByLabel("Password", { exact: true })
+      .filter({ visible: true });
     await expect(password).toHaveAttribute("type", "password");
     await password.fill("example input");
     await page.getByRole("button", { name: "Show password" }).click();
@@ -15,6 +17,23 @@ for (const area of ["portal", "staff"]) {
     await expect(password).toHaveValue("example input");
   });
 }
+
+test("customer policies are readable and link to privacy controls", async ({
+  page,
+}) => {
+  for (const policy of ["privacy", "terms", "returns"]) {
+    await page.goto("/policies/" + policy);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "My data and account" }),
+    ).toHaveAttribute("href", "/account#privacy");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBeTruthy();
+  }
+});
 
 test("customer access keeps checkout context and separates staff", async ({
   page,

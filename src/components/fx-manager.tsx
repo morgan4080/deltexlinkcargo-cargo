@@ -30,8 +30,9 @@ export function FxManager() {
       <summary>Exchange rates · KES base</summary>
       <p>
         Enter Kenyan shillings per one unit of foreign currency. New quotes and
-        orders use these rates for KES payment. Issued totals stay fixed. Update
-        rates manually when they change.
+        orders use these rates for KES payment. Issued totals stay fixed.
+        Scheduled refreshes replace manual entries with Frankfurter reference
+        rates.
       </p>
       {market.fx.map((row) => (
         <div key={row.currency} className="fx-line">

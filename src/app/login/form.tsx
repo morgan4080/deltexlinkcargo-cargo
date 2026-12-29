@@ -7,8 +7,9 @@ import {
   type ComponentProps,
 } from "react";
 import { customerAccess, signIn } from "./actions";
+import Link from "next/link";
 
-function PasswordField({
+export function PasswordField({
   label,
   ...input
 }: ComponentProps<"input"> & { label: string }) {
@@ -240,6 +241,13 @@ export function AccessForm({
                 autoComplete="email"
               />
             </label>
+            {signup && (
+              <p>
+                Read our <Link href="/policies/privacy">privacy notice</Link>{" "}
+                and <Link href="/policies/terms">customer terms</Link> before
+                registering.
+              </p>
+            )}
             <button className="primary" disabled={pending}>
               {pending ? "Sending…" : "Send verification code →"}
             </button>

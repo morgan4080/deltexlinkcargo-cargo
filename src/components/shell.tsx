@@ -31,6 +31,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <h3>Account</h3>
               <Link href="/orders">My orders</Link>
               <Link href="/account">Settings</Link>
+              <Link href="/policies/privacy">Privacy and data</Link>
+              <Link href="/policies/terms">Customer terms</Link>
+              <Link href="/policies/returns">Returns and refunds</Link>
             </div>
             <div>
               <h3>Company</h3>

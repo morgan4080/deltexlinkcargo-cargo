@@ -17,6 +17,7 @@ import {
   offerSchema,
   receiptSchema,
   steps,
+  termsVersion,
   type Item,
   type Payment,
   type Order,
@@ -534,6 +535,11 @@ export async function saveCommerce(
       d.status = "Quoted";
     } else if (action === "accept") {
       requireAccess(customer && previous === "Quoted");
+      check(
+        fields.termsVersion === termsVersion,
+        "Review and accept the current terms before proceeding.",
+      );
+      d.acceptedTerms = termsVersion;
       if (d.product?.stockCode || d.product?.furnitureCode)
         await changeStock(sql, d.product, false);
       else if (d.product && !d.product.tier) {

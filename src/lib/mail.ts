@@ -61,18 +61,35 @@ export function publicConfig(): ContactInfo {
     aog: env.PUBLIC_AOG,
   };
 }
+type Message = {
+  to: string[];
+  bcc?: string[];
+  subject: string;
+  text: string;
+  html?: string;
+  reply_to?: string;
+  attachments?: { filename: string; content: Buffer }[];
+};
 export async function deliver(
-  message: {
-    to: string[];
-    bcc?: string[];
-    subject: string;
-    text: string;
-    html?: string;
-    reply_to?: string;
-    attachments?: { filename: string; content: Buffer }[];
-  },
+  message: Message,
   token: string,
+  category = "Transactional",
 ) {
+  let outcome = "Failed";
+  try {
+    outcome = await transmit(message, token);
+  } finally {
+    if (env.FREIGHT_DATABASE_URL) {
+      await db()
+        .query(
+          "INSERT INTO freight.mail_activity(category,outcome) VALUES($1,$2)",
+          [category, outcome],
+        )
+        .catch(() => console.error("Mail activity write failed"));
+    }
+  }
+}
+async function transmit(message: Message, token: string) {
   if (!mailEnabled()) throw Error("Email is disabled");
   if (env.SMTP_HOST) {
     const { reply_to, ...content } = message;
@@ -83,7 +100,8 @@ export async function deliver(
       messageId: "<" + token + "@deltexlinkcargo.com>",
     });
     if (!info.accepted.length) throw Error("Email not accepted");
-    return;
+    if (info.rejected?.length) return "Partial";
+    return "Accepted";
   }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -105,6 +123,7 @@ export async function deliver(
   });
   if (!response.ok || !(await response.json()).id)
     throw Error("Mail service unavailable");
+  return "Accepted";
 }
 export async function sendInquiry(
   { key, email, body }: z.infer<typeof inquiry>,
@@ -124,6 +143,7 @@ export async function sendInquiry(
       text: body,
     },
     hash + "-staff",
+    "Inquiry notification",
   );
   await deliver(
     {
@@ -134,5 +154,6 @@ export async function sendInquiry(
       ),
     },
     hash + "-receipt",
+    "Inquiry receipt",
   );
 }

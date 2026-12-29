@@ -84,6 +84,7 @@ export async function dispatchBatch() {
         createHash("sha256")
           .update("deltex:" + row.id)
           .digest("hex"),
+        row.kind,
       );
       await db().query(
         "UPDATE freight.mail SET sent=now(),failure=NULL WHERE id=$1",

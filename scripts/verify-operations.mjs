@@ -135,6 +135,8 @@ const a = user("alice"),
     } = require("../src/lib/freight.ts");
     const submit = (actor, action, fields = {}, site = primary) => {
       const f = new FormData();
+      if (action === "accept")
+        f.set("termsVersion", require("../src/lib/commerce.ts").termsVersion);
       f.set("action", action);
       for (const [key, value] of Object.entries(fields)) f.set(key, value);
       return saveCommerce(actor, f, site);
@@ -314,6 +316,7 @@ const a = user("alice"),
     assert.equal(issued.currency, "KES");
     assert.equal(issued.fx.rate, 169.64);
     await assert.rejects(action(d, "accept", 2));
+    await assert.rejects(action(c, "accept", 2, { termsVersion: "" }), /terms/);
     await action(c, "accept", 2);
     await assert.rejects(action(c, "accept", 2));
     assert.equal((await first("products")).stock, 0);
@@ -1151,6 +1154,69 @@ const a = user("alice"),
         )
       ).rows[0].n,
       2,
+    );
+    const { customerData } = require("../src/lib/privacy.ts");
+    await assert.rejects(customerData(a, "a@example.invalid", true));
+    await assert.rejects(customerData(c, "o@example.invalid", true));
+    const exported = (await customerData(c, "b@example.invalid")).data;
+    assert(exported.orders.length > 0 && exported.user.account === "buyer");
+    assert(!JSON.stringify(exported).includes("claim_hash"));
+    await setup.query(
+      "INSERT INTO up_users VALUES(9,'erasure','eraser','remove@example.invalid',false,true);INSERT INTO up_users_role_lnk VALUES(9,1);INSERT INTO freight.profiles(account) VALUES('erasure');INSERT INTO freight.orders(owner,data) VALUES ('erasure','{\"status\":\"Requested\"}')",
+    );
+    const erase = () =>
+      customerData(
+        user("erasure", "authenticated"),
+        "remove@example.invalid",
+        true,
+      );
+    assert((await erase()).review);
+    await setup.query(
+      "UPDATE freight.orders SET data='{\"status\":\"Cancelled\"}' WHERE owner='erasure'",
+    );
+    assert((await erase()).deleted);
+    for (const table of ["profiles", "erasure_requests", "identities"])
+      assert.equal(
+        (
+          await db().query(
+            "SELECT 1 FROM freight." + table + " WHERE account='erasure'",
+          )
+        ).rowCount,
+        0,
+      );
+    const { refreshFx } = require("../src/lib/fx-job.ts");
+    await setup.query(
+      "DELETE FROM freight.fx;INSERT INTO freight.fx(currency,rate,effective) VALUES ('GBP',160,CURRENT_DATE-10),('USD',130,CURRENT_DATE-10)",
+    );
+    const date = new Date().toISOString().slice(0, 10);
+    const rates = [
+      { date, quote: "GBP", base: "KES", rate: 1 / 165 },
+      { date, quote: "USD", base: "KES", rate: 1 / 300 },
+    ];
+    global.fetch = async () => Response.json(rates);
+    assert.equal(await refreshFx(), "retry");
+    assert.equal((await settleKes(db(), 1, "GBP")).total, 160);
+    rates[1].rate = 1 / 129;
+    await db().query("UPDATE freight.fx_schedule SET next_run=now()");
+    assert.deepEqual((await Promise.all([refreshFx(), refreshFx()])).sort(), [
+      "idle",
+      "updated",
+    ]);
+    assert.equal((await settleKes(db(), 1, "GBP")).total, 165);
+    assert.equal(await refreshFx(), "idle");
+    assert(
+      (
+        await db().query(
+          "SELECT 1 FROM freight.fx_schedule WHERE next_run-last_success=interval '14 days'",
+        )
+      ).rowCount,
+    );
+    assert(
+      (
+        await db().query(
+          "SELECT 1 FROM freight.mail_activity WHERE outcome='Failed'",
+        )
+      ).rowCount,
     );
     await setup.query("UPDATE up_users SET blocked=true WHERE id=2");
     assert.equal((await loadDesk(o)).role, "pending");

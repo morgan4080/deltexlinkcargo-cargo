@@ -20,6 +20,7 @@ import { money, modes } from "@/lib/freight";
 import {
   currencies,
   steps,
+  termsVersion,
   type Item,
   type Order,
   type Payment,
@@ -1342,7 +1343,33 @@ export function Orders({
                     ? "Accept offer · " + money(d.offer.total, d.offer.currency)
                     : "Accept offer"
                 }
-              />
+              >
+                <label>
+                  <input
+                    type="checkbox"
+                    required
+                    name="termsVersion"
+                    value={termsVersion}
+                  />{" "}
+                  I agree to the{" "}
+                  <Link
+                    style={{ display: "inline", textDecoration: "underline" }}
+                    href="/policies/terms"
+                    target="_blank"
+                  >
+                    customer terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    style={{ display: "inline", textDecoration: "underline" }}
+                    href="/policies/returns"
+                    target="_blank"
+                  >
+                    returns and refunds policy
+                  </Link>
+                  .
+                </label>
+              </Save>
             )}
             {!staff &&
               s === "Awaiting payment" &&

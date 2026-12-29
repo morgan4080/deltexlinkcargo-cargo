@@ -239,3 +239,64 @@ CREATE INDEX IF NOT EXISTS invoice_mail_history ON freight.mail ((payload->>'inv
 CREATE UNIQUE INDEX IF NOT EXISTS confirmed_order_reference
  ON freight.orders (upper(trim(data#>>'{receipt,reference}')))
  WHERE data#>>'{receipt,clearedCents}' IS NOT NULL;
+
+-- Shared FX schedule and customer privacy controls.
+CREATE TABLE IF NOT EXISTS freight.fx_schedule (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ next_run timestamptz NOT NULL DEFAULT now(),
+ last_success timestamptz, last_attempt timestamptz, failure text
+);
+INSERT INTO freight.fx_schedule(singleton) VALUES(true) ON CONFLICT DO NOTHING;
+GRANT SELECT,UPDATE ON freight.fx_schedule TO deltex_freight_app;
+
+CREATE TABLE IF NOT EXISTS freight.mail_activity (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), happened timestamptz DEFAULT now() NOT NULL,
+ category text NOT NULL, outcome text NOT NULL CHECK(outcome IN ('Accepted','Failed','Partial'))
+);
+CREATE INDEX IF NOT EXISTS activity_time ON freight.mail_activity(happened DESC);
+GRANT SELECT,INSERT ON freight.mail_activity TO deltex_freight_app;
+
+CREATE TABLE IF NOT EXISTS freight.erasure_requests (
+ account text PRIMARY KEY, requested timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT,DELETE ON freight.erasure_requests TO deltex_freight_app;
+
+CREATE OR REPLACE FUNCTION freight.customer_shipments(target text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ IF to_regclass('public.shipments_customer_lnk') IS NULL THEN RETURN '[]'::jsonb; END IF;
+ RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('reference',s.reference,'origin',s.origin,'destination',s.destination,'status',s.status,'expectedDelivery',s.expected_delivery,'created',s.created_at,'updated',s.updated_at)),'[]'::jsonb)
+ FROM public.shipments s JOIN public.shipments_customer_lnk l ON l.shipment_id=s.id
+ JOIN public.up_users u ON l.user_id=u.id WHERE u.document_id=target);
+END $$;
+REVOKE ALL ON FUNCTION freight.customer_shipments(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION freight.customer_shipments(text) TO deltex_freight_app;
+
+CREATE OR REPLACE FUNCTION freight.erase_customer(target text, verified_email text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE uid int;
+BEGIN
+ SELECT u.id INTO STRICT uid FROM public.up_users u JOIN freight.identities i ON i.account=u.document_id
+ WHERE i.account=target AND i.kind='authenticated' AND i.email=verified_email
+ AND NOT EXISTS(SELECT 1 FROM freight.staff_access WHERE account=target)
+ AND NOT EXISTS(SELECT 1 FROM freight.identities WHERE account=target AND kind='staff') FOR UPDATE OF u;
+ IF EXISTS(SELECT 1 FROM freight.orders WHERE owner=target AND data->>'status' NOT IN ('Cancelled','Delivered'))
+ OR EXISTS(SELECT 1 FROM freight.quotes WHERE owner=target AND data->>'status' NOT IN ('Completed','Cancelled','Declined'))
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(freight.customer_shipments(target)) s WHERE s->>'status'<>'Delivered') THEN
+   INSERT INTO freight.erasure_requests(account) VALUES(target) ON CONFLICT DO NOTHING;
+   IF FOUND THEN INSERT INTO freight.audit(actor,role,action,entity) VALUES('Account holder','customer','Deletion review requested',target); END IF;
+   RETURN 'review';
+ END IF;
+ DELETE FROM freight.erasure_requests WHERE account=target;
+ DELETE FROM freight.profiles WHERE account=target;
+ DELETE FROM freight.password_changes WHERE account=target;
+ DELETE FROM freight.email_challenges WHERE email=lower(verified_email);
+ DELETE FROM freight.mail WHERE payload->>'account'=target;
+ DELETE FROM freight.orders WHERE owner=target AND data->>'status'='Cancelled' AND NOT (data ? 'receipt');
+ DELETE FROM freight.quotes WHERE owner=target AND data->>'status' IN ('Cancelled','Declined');
+ DELETE FROM public.up_users WHERE id=uid;
+ INSERT INTO freight.audit(actor,role,action,entity) VALUES('Account holder','customer','Customer account deleted',target);
+ RETURN 'deleted';
+END $$;
+REVOKE ALL ON FUNCTION freight.erase_customer(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION freight.erase_customer(text,text) TO deltex_freight_app;

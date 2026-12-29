@@ -34,6 +34,21 @@ export async function operation<T>(
   const client = await db().connect();
   try {
     await client.query("BEGIN");
+    if (account?.role === "authenticated") {
+      // Serialize writes against account deletion, including an already-open tab.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        "customer:" + account.accountId,
+      ]);
+      if (
+        !(
+          await client.query(
+            "SELECT 1 FROM freight.identities WHERE account=$1 AND kind='authenticated'",
+            [account.accountId],
+          )
+        ).rowCount
+      )
+        throw Error("Customer unavailable");
+    }
     const role = account ? await roleFor(account, client) : null;
     await client.query(
       "SELECT set_config('deltex.actor',$1,true),set_config('deltex.role',$2,true)",

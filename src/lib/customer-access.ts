@@ -53,7 +53,11 @@ export async function requestCode(
     },
     siteOrigin(site),
   );
-  await deliver({ to: [email], ...body }, randomUUID());
+  await deliver(
+    { to: [email], ...body },
+    randomUUID(),
+    purpose === "signup" ? "Signup code" : "Password reset code",
+  );
   return true;
 }
 export async function codeTiming(email: string, purpose: Purpose) {

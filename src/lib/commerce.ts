@@ -98,6 +98,7 @@ export type Listing<T> = {
 };
 export type Item = Listing<Product> & { stock: number };
 export type Payment = Listing<Method>;
+export const termsVersion = "2026-12-29";
 export const steps = [
   "Requested",
   "Quoted",
@@ -111,6 +112,7 @@ export const steps = [
 ] as const;
 export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
   site?: import("./site").Site;
+  acceptedTerms?: string;
   budget?: number | "";
   product?: {
     stockCode?: string;

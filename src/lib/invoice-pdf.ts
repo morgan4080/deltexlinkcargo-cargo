@@ -4,7 +4,7 @@ import { amount, cents, kes, total, type Invoice } from "./invoice";
 import type { Method } from "./commerce";
 
 const terms =
-  "Thank you for shipping with us — Deltex Link Cargo, its agents referred to as (the Company) shall not be liable to any loss, damage, theft, misdelivery after collection of goods, or damages resulting from poor packaging on the part of the suppliers. Goods such as memory cards, flash disks & fragile goods are carried at owner's risk. The Company shall not be liable for any damages, loss, theft, or auction of uncollected goods two (2) weeks from arrival at the Company’s warehouse in Kenya. Storage charges apply on uncollected goods.";
+  "Check the description, quantity and delivery terms against your offer. Declare restricted items and use appropriate packaging. Report damage or loss promptly and keep packaging and proof of purchase. Collection, storage and return costs apply only as disclosed and permitted by law. Mandatory consumer and transport rights remain unaffected. See deltexlinkcargo.com/policies/terms and deltexlinkcargo.com/policies/returns or contact info@deltexlinkcargo.com.";
 export async function invoicePdf(
   d: Invoice,
   serial: string,

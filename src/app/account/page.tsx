@@ -1,5 +1,5 @@
 import { PortalMenu } from "@/components/portal-menu";
-import { roleFor } from "@/lib/operations";
+import { db, roleFor } from "@/lib/operations";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,6 +8,7 @@ import { BackgroundRipple } from "@/components/background-ripple";
 import { workspace } from "@/lib/access";
 import { getProfile } from "@/lib/profile";
 import { ProfileForm } from "./profile-form";
+import { PrivacyControls } from "./privacy-controls";
 import "../workspace.css";
 import "./settings.css";
 
@@ -55,6 +56,18 @@ async function Settings() {
         username={user.username}
         initial={data}
       />
+      {!staff && (
+        <PrivacyControls
+          requested={
+            !!(
+              await db().query(
+                "SELECT 1 FROM freight.erasure_requests WHERE account=$1",
+                [user.accountId],
+              )
+            ).rowCount
+          }
+        />
+      )}
     </>
   );
 }

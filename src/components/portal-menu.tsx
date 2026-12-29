@@ -99,6 +99,7 @@ export function PortalMenu({
                 <Entry href="/manage/invoices" name="Invoices" />
                 <Entry href="/manage/payments" name="Payment settings" />
                 <Entry href="/manage/fx" name="Exchange rates" />
+                <Entry href="/manage/monitoring" name="Email and privacy" />
               </>
             )}
             <Link href="/marketplace">

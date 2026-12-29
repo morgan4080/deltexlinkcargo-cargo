@@ -7,6 +7,8 @@ import type { Order, Payment } from "@/lib/commerce";
 import { Orders, Editor } from "./commerce";
 import { PortalMenu } from "./portal-menu";
 import { FxManager } from "./fx-manager";
+import { scheduleInfo } from "@/lib/fx-job";
+import { Monitoring } from "./monitoring";
 import { CustomerWarehouses } from "./customer-warehouses";
 import { locationFields, type LocationRecord } from "@/lib/locations";
 import { Inventory } from "./inventory";
@@ -17,6 +19,11 @@ import "@/app/commerce.css";
 import "@/app/management.css";
 export type Query = Record<string, string | string[] | undefined>;
 const tools = [
+  [
+    "monitoring",
+    "Email and privacy",
+    "Review delivery attempts, queue failures and account deletion requests.",
+  ],
   ["invoices", "Invoices", "Create shipping invoices and download saved PDFs."],
   [
     "products",
@@ -59,10 +66,36 @@ async function Settings({
       </div>
     );
   if (section === "products") return <Inventory query={query} />;
+  if (section === "monitoring") return <Monitoring />;
   if (section === "invoices") {
     return <InvoiceDesk history={await invoiceList(account)} />;
   }
-  if (section === "fx") return <FxManager />;
+  if (section === "fx") {
+    const schedule = await scheduleInfo();
+    const when = (date: Date) =>
+      date.toLocaleString("en-GB", { timeZone: "Africa/Nairobi" }) + " EAT";
+    return (
+      <>
+        <section className="sheet">
+          <h2>Automatic exchange rates</h2>
+          <p>Frankfurter · Every 14 days · No markup</p>
+          <p>
+            Last refresh ·{" "}
+            {schedule.last_success
+              ? when(schedule.last_success)
+              : "No refresh recorded"}
+          </p>
+          <p>
+            {process.env.FX_REFRESH === "true"
+              ? "Next check · " + when(schedule.next_run)
+              : "Scheduled refresh is disabled in this environment."}
+          </p>
+          {schedule.failure && <p role="alert">{schedule.failure}</p>}
+        </section>
+        <FxManager />
+      </>
+    );
+  }
   if (section !== "payments") notFound();
   const { rows } = await db().query<Payment>(
     "SELECT * FROM freight.payment_methods ORDER BY active DESC,data->>'name'",

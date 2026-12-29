@@ -23,6 +23,10 @@ export type CustomerMail = {
   payload: Payload;
 };
 const templates: Record<string, [string, string]> = {
+  "Staff Privacy review": [
+    "Customer deletion request",
+    "A customer has requested account deletion while work is still open. Sign in to Email and privacy, review the outstanding items and respond promptly. Do not send account data before verifying the requester.",
+  ],
   "Staff Requested": [
     "New sourcing request",
     "Check supplier availability, quantities and delivery costs. Suggested reply — We’ve received your request and will confirm availability and a delivered price in KES.",
