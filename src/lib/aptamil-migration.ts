@@ -3,7 +3,7 @@ import products from "../../scripts/aptamil.json";
 import { db } from "./operations";
 import type { Item } from "./commerce";
 
-// Only transition legacy internal references. Later edits and unpublishing survive restarts.
+// Apply catalogue revisions once. Later edits and unpublishing survive restarts.
 export async function migrateAptamil() {
   const client = await db().connect();
   try {
@@ -30,9 +30,41 @@ export async function migrateAptamil() {
         continue;
       }
       const previous = record.data.catalogue;
+      // Apply this supplier sheet once, including the previously edited Advanced listing.
+      // Preserve publication state, stock, sales settings and later staff price changes.
+      const revision = product.catalogue.advancedRevision;
+      if (
+        revision &&
+        previous &&
+        !previous.staffOnly &&
+        previous.advancedRevision !== revision
+      ) {
+        const changes = product.catalogue.variants;
+        const variants = previous.variants.map((variant) => {
+          const updated = changes.find((v) => v.code === variant.code);
+          return updated ? { ...variant, ...updated } : variant;
+        });
+        for (const updated of changes) {
+          if (!variants.some((v) => v.code === updated.code))
+            variants.push(updated);
+        }
+        await client.query(
+          "UPDATE freight.products SET data=$2,version=version+1 WHERE id=$1",
+          [
+            id,
+            {
+              ...record.data,
+              price: product.price,
+              image: product.image,
+              catalogue: { ...previous, variants, advancedRevision: revision },
+            },
+          ],
+        );
+        continue;
+      }
       if (!previous?.staffOnly || previous.variants[0]?.code !== code) continue;
       const listing = structuredClone(product);
-      if (previous.edited) {
+      if (previous.edited && !revision) {
         for (const variant of listing.catalogue.variants) {
           const saved = previous.variants.find((v) => v.code === variant.code);
           if (saved?.air && saved.casePrice) {

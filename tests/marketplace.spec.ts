@@ -5,6 +5,39 @@ test.skip(
   "Requires the local UK catalogue import",
 );
 
+test("Aptamil Advanced shows the selected tin and six-pack price", async ({
+  page,
+}) => {
+  await page.goto("/marketplace?listing=579d7f89-dcae-50f3-8dfe-2802743a01ba");
+  const gallery = page.locator(".listing-gallery:visible");
+  for (const stage of [1, 2, 3]) {
+    await page
+      .getByRole("button", { name: "Stage " + stage, exact: true })
+      .click();
+    await expect(page.locator(".product-price:visible")).toContainText(
+      "4,577.76",
+    );
+    await expect(page.locator(".product-spec:visible")).toContainText(
+      "27,466.56",
+    );
+    for (const side of ["front", "left", "right", "back"]) {
+      if (side !== "front") await gallery.getByLabel("Next photo").click();
+      const image = gallery.locator(".product-image img");
+      await expect(image).toHaveJSProperty(
+        "src",
+        new URL("/aptamil/advanced-" + stage + "-" + side + ".webp", page.url())
+          .href,
+      );
+      await image.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          image.evaluate((el) => (el as HTMLImageElement).naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    }
+  }
+});
+
 test("marketplace picks loop within the selected category", async ({
   page,
 }) => {

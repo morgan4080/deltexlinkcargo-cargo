@@ -49,37 +49,56 @@
     "origin": "United Kingdom",
     "kind": "Single",
     "pack": 1,
-    "price": 4119.98,
-    "image": "/aptamil/5-5-1.webp",
+    "price": 4577.76,
+    "image": "/aptamil/advanced-1-front.webp",
     "catalogue": {
+      "advancedRevision": "2026-12-30",
       "brand": "Aptamil",
       "section": "Baby formula",
       "airOnly": true,
       "sale": "single",
       "variants": [
         {
-          "label": "Stage 1 · First Infant Milk · 800g",
+          "label": "Stage 1 · First Infant Milk · From birth · 800g",
           "code": "5-5-1",
-          "air": 4119.98,
-          "casePrice": 24719.88,
+          "air": 4577.76,
+          "casePrice": 27466.56,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil-advanced/0-6-months/aptamil-advanced-infant-formula-800-grams.html",
-          "image": "/aptamil/5-5-1.webp"
+          "image": "/aptamil/advanced-1-front.webp",
+          "gallery": [
+            "/aptamil/advanced-1-front.webp",
+            "/aptamil/advanced-1-left.webp",
+            "/aptamil/advanced-1-right.webp",
+            "/aptamil/advanced-1-back.webp"
+          ]
         },
         {
-          "label": "Stage 2 · Follow-On Milk · 800g",
+          "label": "Stage 2 · Follow-On Milk · 6–12 months · 800g",
           "code": "5-5-2",
-          "air": 4119.98,
-          "casePrice": 24719.88,
+          "air": 4577.76,
+          "casePrice": 27466.56,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil-advanced/6-12-months/aptamil-advanced-follow-on-milk-800-grams.html",
-          "image": "/aptamil/5-5-2.webp"
+          "image": "/aptamil/advanced-2-front.webp",
+          "gallery": [
+            "/aptamil/advanced-2-front.webp",
+            "/aptamil/advanced-2-left.webp",
+            "/aptamil/advanced-2-right.webp",
+            "/aptamil/advanced-2-back.webp"
+          ]
         },
         {
-          "label": "Stage 3 · Toddler Milk · 800g",
+          "label": "Stage 3 · Toddler Milk · 1–2 years · 800g",
           "code": "5-5-3",
-          "air": 4119.98,
-          "casePrice": 24719.88,
+          "air": 4577.76,
+          "casePrice": 27466.56,
           "source": "https://www.aptaclub.co.uk/products/milk-formulas/aptamil-advanced/12-24-months/aptamil-advanced-toddler-milk-1-800-grams.html",
-          "image": "/aptamil/5-5-3.webp"
+          "image": "/aptamil/advanced-3-front.webp",
+          "gallery": [
+            "/aptamil/advanced-3-front.webp",
+            "/aptamil/advanced-3-left.webp",
+            "/aptamil/advanced-3-right.webp",
+            "/aptamil/advanced-3-back.webp"
+          ]
         }
       ]
     }

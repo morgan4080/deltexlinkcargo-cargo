@@ -96,6 +96,7 @@ export function CatalogueProduct({
             product={{
               ...p,
               image: focus.image,
+              gallery: focus.gallery ?? p.gallery,
               name: c.airOnly ? p.name + " · " + focus.label : p.name,
             }}
           />

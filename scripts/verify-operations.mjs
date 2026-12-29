@@ -729,6 +729,39 @@ const a = user("alice"),
       0,
     );
     const [standard, advanced] = require("./aptamil.json");
+    const { migrateAptamil } = require("../src/lib/aptamil-migration.ts");
+    const advancedId = "579d7f89-dcae-50f3-8dfe-2802743a01ba";
+    const old = structuredClone(advanced);
+    delete old.catalogue.advancedRevision;
+    old.catalogue.edited = true;
+    old.price = 4000;
+    old.catalogue.variants = old.catalogue.variants.slice(0, 1);
+    old.catalogue.variants[0].air = 4000;
+    await db().query(
+      "INSERT INTO freight.products(id,data,active,stock) VALUES($1,$2,true,7)",
+      [advancedId, old],
+    );
+    await migrateAptamil();
+    const updatedMilk = async () =>
+      (
+        await db().query("SELECT * FROM freight.products WHERE id=$1", [
+          advancedId,
+        ])
+      ).rows[0];
+    const migrated = await updatedMilk();
+    assert.deepEqual(
+      migrated.data.catalogue.variants,
+      advanced.catalogue.variants,
+    );
+    assert.equal(migrated.data.price, 4577.76);
+    assert.equal(migrated.stock, 7);
+    await db().query(
+      "UPDATE freight.products SET active=false,data=jsonb_set(data,'{price}','4200') WHERE id=$1",
+      [advancedId],
+    );
+    await migrateAptamil();
+    assert.equal((await updatedMilk()).data.price, 4200);
+    assert.equal((await updatedMilk()).active, false);
     assert.equal(
       quoteMix(standard.catalogue, { "5-4-1": 359 }, "Air"),
       undefined,
@@ -743,7 +776,25 @@ const a = user("alice"),
     );
     assert.equal(
       quoteMix(advanced.catalogue, { "5-5-3": 6 }, "Air").total,
-      24719.88,
+      27466.56,
+    );
+    for (const variant of advanced.catalogue.variants) {
+      assert.equal(
+        quoteMix(advanced.catalogue, { [variant.code]: 1 }, "Air").total,
+        4577.76,
+      );
+      assert.equal(variant.casePrice, 27466.56);
+      assert.equal(variant.gallery.length, 4);
+      for (const path of variant.gallery)
+        assert(readFileSync("public" + path).length);
+    }
+    assert.equal(
+      quoteMix(
+        advanced.catalogue,
+        { "5-5-1": 2, "5-5-2": 2, "5-5-3": 2 },
+        "Air",
+      ).total,
+      27466.56,
     );
     const pieces = [
       {

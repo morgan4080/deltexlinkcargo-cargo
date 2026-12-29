@@ -8,6 +8,7 @@ export interface Variant {
   code: string;
   label: string;
   image: string;
+  gallery?: string[];
   source?: string;
   retail?: [number, number];
   wholesale?: [number, number];
@@ -24,6 +25,7 @@ export type Catalogue = {
   variants: Variant[];
   staffOnly?: boolean;
   airOnly?: boolean;
+  advancedRevision?: string;
   minimum?: number;
   edited?: boolean;
   sale?: "single" | "wholesale" | "tiered" | "request";
