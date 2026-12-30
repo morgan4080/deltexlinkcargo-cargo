@@ -1,10 +1,11 @@
 import "server-only";
+import { money } from "./freight";
 import { matchesFullAmount } from "./invoice";
 import { siteOrigin, type Site } from "./site";
 import type { PoolClient } from "pg";
 import type { OrderData } from "./commerce";
 import { quoteMix, pricingRule } from "./catalogue";
-import { lanes, settleKes } from "./pricing-store";
+import { lanes, settleKes, orderGbp } from "./pricing-store";
 import { estimates, productCurrency } from "./pricing";
 import { z } from "zod";
 import { queueCustomer, operation, type Account } from "./operations";
@@ -16,6 +17,7 @@ import {
   methodSchema,
   offerSchema,
   receiptSchema,
+  paymentDue,
   steps,
   termsVersion,
   type Item,
@@ -28,6 +30,7 @@ async function alertTeam(
   version: number,
   status: OrderData["status"],
   site?: Site,
+  receipt?: OrderData["receipt"],
 ) {
   const recipient = process.env.ORDER_TO;
   if (
@@ -47,7 +50,12 @@ async function alertTeam(
       "staff-order:" + id + ":" + version,
       recipient,
       "Staff " + status,
-      { site, ref: id.slice(0, 8).toUpperCase() },
+      {
+        site,
+        ref: id.slice(0, 8).toUpperCase(),
+        total: receipt?.total,
+        currency: receipt?.currency,
+      },
     ],
   );
 }
@@ -528,6 +536,7 @@ export async function saveCommerce(
     check(order);
     const d = order.data;
     const previous = d.status;
+    const submitted = d.receipt;
     const note = z
       .string()
       .trim()
@@ -537,6 +546,11 @@ export async function saveCommerce(
       requireAccess(operator && previous === "Requested");
       const { terms, total, currency } = offerSchema.parse(fields);
       d.offer = { terms, ...(await settleKes(sql, total, currency)) };
+      d.offer.gbp = await orderGbp(sql, d.offer);
+      check(
+        d.offer.gbp,
+        "Check the GBP exchange rate and delivered total before sending this offer.",
+      );
       d.status = "Quoted";
     } else if (action === "accept") {
       requireAccess(customer && previous === "Quoted");
@@ -585,17 +599,30 @@ export async function saveCommerce(
       const { method, reference } = receiptSchema.parse(fields);
       const m = (
         await sql.query<Payment>(
-          "SELECT * FROM freight.payment_methods WHERE id=$1 AND active AND data->>'currency'=$2 FOR SHARE",
-          [method, d.offer?.currency],
+          "SELECT * FROM freight.payment_methods WHERE id=$1 AND active FOR SHARE",
+          [method],
         )
       ).rows[0];
-      check(m, "Choose an active payment method matching the quote currency.");
-      d.receipt = { name: m.data.name, reference };
+      const due = m && paymentDue(d.offer, m.data);
+      check(
+        due && fields["methodVersion-" + method] === String(m.version),
+        "Payment details changed. Refresh and check the account before submitting your reference.",
+      );
+      d.receipt = {
+        name: m.data.name,
+        reference,
+        methodId: m.id,
+        methodVersion: m.version,
+        provider: m.data.provider,
+        account: m.data.account,
+        ...due,
+      };
       d.status = "Payment review";
     } else if (action === "reject") {
       requireAccess(admin && previous === "Payment review" && !!note);
       d.status = "Awaiting payment";
       delete d.receipt;
+      if (d.offer && !d.offer.gbp) d.offer.gbp = await orderGbp(sql, d.offer);
     } else if (action === "next") {
       const index = steps.findIndex((s) => s === previous);
       requireAccess(
@@ -605,7 +632,9 @@ export async function saveCommerce(
       );
       if (previous === "Payment review") {
         check(d.receipt && d.offer, "Missing payment details.");
-        const clearedCents = Math.round(d.offer.total * 100);
+        const clearedCents = Math.round(
+          (d.receipt.total ?? d.offer.total) * 100,
+        );
         check(
           matchesFullAmount(fields.cleared, clearedCents),
           "Enter the exact cleared total. Partial payments cannot be confirmed.",
@@ -623,18 +652,52 @@ export async function saveCommerce(
           "This transaction reference is already confirmed on another order.",
         );
         d.receipt.clearedCents = clearedCents;
+        await sql.query(
+          "INSERT INTO freight.audit(actor,role,action,entity,details) VALUES($1,$2,'Order payment reconciled',$3,$4)",
+          [
+            account.username,
+            role,
+            id,
+            {
+              currency: d.receipt.currency ?? d.offer.currency,
+              clearedCents,
+              methodId: d.receipt.methodId,
+            },
+          ],
+        );
       }
       d.status = steps[index + 1];
       if (d.status === "Shipped")
         check(note, "Include the shipment tracking reference.");
     } else throw new CommerceError("Unknown action.");
-    d.history.push({ at: new Date().toISOString(), status: d.status, note });
+    const paymentEvent =
+      action === "payment"
+        ? d.receipt
+        : previous === "Payment review"
+          ? submitted
+          : undefined;
+    const paymentNote =
+      paymentEvent && d.offer
+        ? [
+            paymentEvent.name,
+            money(
+              paymentEvent.total ?? d.offer.total,
+              paymentEvent.currency ?? d.offer.currency,
+            ),
+            "Ref " + paymentEvent.reference,
+          ].join(" � ")
+        : "";
+    d.history.push({
+      at: new Date().toISOString(),
+      status: d.status,
+      note: [paymentNote, note].filter(Boolean).join(" � "),
+    });
     await sql.query(
       "UPDATE freight.orders SET data=$1,updated=now(),version=version+1 WHERE id=$2",
       [d, id],
     );
     if (customer || d.status === "Paid")
-      await alertTeam(sql, id!, version + 1, d.status, d.site);
+      await alertTeam(sql, id!, version + 1, d.status, d.site, d.receipt);
     await queueCustomer(
       sql,
       order.owner,
@@ -642,8 +705,12 @@ export async function saveCommerce(
       {
         site: d.site,
         ref: id!.slice(0, 8).toUpperCase(),
-        total: d.offer?.total,
-        currency: d.offer?.currency,
+        total: d.receipt?.total ?? d.offer?.total,
+        currency: d.receipt?.currency ?? d.offer?.currency,
+        gbp:
+          !d.receipt && d.status !== "Cancelled"
+            ? d.offer?.gbp?.amount
+            : undefined,
       },
       "order:" + id + ":" + (version + 1),
     );

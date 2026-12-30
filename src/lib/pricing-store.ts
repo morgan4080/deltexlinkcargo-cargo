@@ -64,3 +64,55 @@ export async function settleKes(
   };
 }
 export class SettlementError extends Error {}
+
+type Offer = NonNullable<import("./commerce").OrderData["offer"]>;
+
+// The original GBP amount is authoritative. Never round-trip it through KES.
+export async function orderGbp(sql: PoolClient, offer: Offer) {
+  if (offer.currency !== "KES") return;
+  if (offer.fx?.currency === "GBP") return offer.fx;
+  const {
+    rows: [row],
+  } = await sql.query<NonNullable<Offer["gbp"]>>(
+    `SELECT 'GBP' AS currency, rate::float8 AS rate,effective::text AS effective,
+       round($1::numeric / rate,2)::float8 AS amount
+     FROM freight.fx WHERE currency='GBP' AND effective<=CURRENT_DATE FOR SHARE`,
+    [offer.total],
+  );
+  if (
+    row &&
+    row.amount > 0 &&
+    Number.isSafeInteger(Math.round(row.amount * 100))
+  )
+    return row;
+}
+
+// Add a second payment option only to open offers. Keep their accepted KES totals.
+export async function upgradeOpenOffers() {
+  const sql = await db().connect();
+  try {
+    await sql.query("BEGIN");
+    await sql.query("SET LOCAL deltex.actor='GBP payment options'");
+    const { rows } = await sql.query<{
+      id: string;
+      offer: Offer;
+    }>(`SELECT id,data->'offer' AS offer FROM freight.orders
+      WHERE data->>'status' IN ('Quoted','Awaiting payment')
+      AND data#>>'{offer,currency}'='KES' AND data#>'{offer,gbp}' IS NULL
+      ORDER BY id FOR UPDATE`);
+    for (const { id, offer } of rows) {
+      const gbp = await orderGbp(sql, offer);
+      if (gbp)
+        await sql.query(
+          "UPDATE freight.orders SET data=jsonb_set(data,'{offer,gbp}',$2::jsonb),version=version+1 WHERE id=$1",
+          [id, gbp],
+        );
+    }
+    await sql.query("COMMIT");
+  } catch (error) {
+    await sql.query("ROLLBACK");
+    throw error;
+  } finally {
+    sql.release();
+  }
+}

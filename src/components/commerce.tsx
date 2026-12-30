@@ -19,6 +19,7 @@ import { origins } from "@/lib/content";
 import { money, modes } from "@/lib/freight";
 import {
   currencies,
+  paymentDue,
   steps,
   termsVersion,
   type Item,
@@ -1184,7 +1185,15 @@ export function Orders({
     return () => window.removeEventListener("hashchange", reveal);
   }, [orders]);
   const list = orders.filter((o) =>
-    [o.id, o.customer, o.data.status, ...o.data.items.map((i) => i.name)]
+    [
+      o.id,
+      o.customer,
+      o.data.status,
+      o.data.receipt?.reference,
+      o.data.receipt?.currency,
+      o.data.receipt?.name,
+      ...o.data.items.map((i) => i.name),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(query.toLowerCase()),
@@ -1195,7 +1204,7 @@ export function Orders({
         {!staff && <Link href="/sourcing">Source a product ↗</Link>}
         <input
           type="search"
-          placeholder="Search orders"
+          placeholder="Search orders or payment references"
           aria-label="Search orders"
           value={query}
           onChange={(e) => search(e.target.value)}
@@ -1222,9 +1231,12 @@ export function Orders({
         const d = row.data,
           s = d.status,
           idx = steps.findIndex((v) => v === s),
-          available = methods.filter(
-            (m) => m.data.currency === d.offer?.currency,
-          );
+          cleared = d.receipt?.total ?? d.offer?.total,
+          currency = d.receipt?.currency ?? d.offer?.currency,
+          available = methods.flatMap((m) => {
+            const due = paymentDue(d.offer, m.data);
+            return due ? [{ ...m, due }] : [];
+          });
         return (
           <details
             id={"order-" + row.id}
@@ -1316,8 +1328,15 @@ export function Orders({
               <>
                 <h3>
                   Delivered total · {money(d.offer.total, d.offer.currency)}
+                  {d.offer.gbp && " or " + money(d.offer.gbp.amount, "GBP")}
                 </h3>
                 {d.offer.fx && <small>{fxLabel(d.offer.fx)}</small>}
+                {d.offer.gbp && d.offer.fx?.currency !== "GBP" && (
+                  <small>
+                    Fixed rate · 1 GBP = {d.offer.gbp.rate} KES ·{" "}
+                    {d.offer.gbp.effective}
+                  </small>
+                )}
                 <p>{d.offer.terms}</p>
               </>
             )}
@@ -1328,8 +1347,8 @@ export function Orders({
                   <Currency />
                 </div>
                 <small>
-                  Enter the full delivered price. Foreign amounts convert to KES
-                  at the current rate when sent.
+                  Enter the full delivered price. The KES and GBP payment
+                  amounts are fixed when you send the offer.
                 </small>
                 <label>
                   Availability, costs and transit time
@@ -1343,7 +1362,10 @@ export function Orders({
                 row={row}
                 label={
                   d.offer
-                    ? "Accept offer · " + money(d.offer.total, d.offer.currency)
+                    ? d.offer.gbp
+                      ? "Accept offer and choose payment method"
+                      : "Accept offer · " +
+                        money(d.offer.total, d.offer.currency)
                     : "Accept offer"
                 }
               >
@@ -1382,16 +1404,35 @@ export function Orders({
                   row={row}
                   label="Submit payment reference"
                 >
-                  {available.map(({ data: m, id }) => (
-                    <label className="source-item" key={id}>
-                      <input type="radio" name="method" required value={id} />{" "}
-                      {m.name} · {m.currency}
-                      <small>
-                        {m.kind} · {m.provider} · Account {m.account}
-                      </small>
-                      <small>{m.instructions}</small>
-                    </label>
-                  ))}
+                  <h3>Choose one payment method</h3>
+                  <p>
+                    Pay the full amount shown beside one account. Select the
+                    account you paid and enter your transaction reference.
+                  </p>
+                  <div className="order-accounts">
+                    {available.map(({ data: m, id, version, due }) => (
+                      <label className="order-account" key={id + "-" + version}>
+                        <input
+                          type="hidden"
+                          name={"methodVersion-" + id}
+                          value={version}
+                        />
+                        <input type="radio" name="method" required value={id} />
+                        <span>
+                          {m.name}{" "}
+                          <strong>{money(due.total, due.currency)}</strong>
+                        </span>
+                        <small>
+                          {m.kind} · {m.provider}
+                        </small>
+                        <small>
+                          {m.account.startsWith("IBAN ") ? "" : "Account "}
+                          {m.account}
+                        </small>
+                        <small>{m.instructions}</small>
+                      </label>
+                    ))}
+                  </div>
                   <label>
                     Transaction reference
                     <input required maxLength={120} name="reference" />
@@ -1405,7 +1446,18 @@ export function Orders({
               ))}
             {d.receipt && (
               <p>
-                {d.receipt.name} · Reference {d.receipt.reference}
+                <strong>
+                  {d.receipt.clearedCents ? "Paid" : "Awaiting verification"} ·{" "}
+                  {money(cleared!, currency)}
+                </strong>
+                <small>
+                  {d.receipt.name} · Reference {d.receipt.reference}
+                </small>
+                {d.receipt.provider && (
+                  <small>
+                    {d.receipt.provider} · {d.receipt.account}
+                  </small>
+                )}
               </p>
             )}
             {staff &&
@@ -1423,15 +1475,15 @@ export function Orders({
                 >
                   {idx === 3 && d.offer && (
                     <label>
-                      Cleared amount ({d.offer.currency}) · full payment only
+                      Cleared amount ({currency}) · full payment only
                       <input
                         required
                         type="number"
                         name="cleared"
                         step="0.01"
                         inputMode="decimal"
-                        min={d.offer.total}
-                        max={d.offer.total}
+                        min={cleared}
+                        max={cleared}
                       />
                     </label>
                   )}

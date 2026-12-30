@@ -114,8 +114,9 @@ async function Settings({
   return (
     <section className="payment-settings">
       <p>
-        Only enabled methods matching the offer currency appear at payment.
-        Verify every change with the account owner.
+        Orders accept enabled KES methods and GBP bank transfers. Invoices use
+        the selected invoice currency. Verify every change with the account
+        owner.
       </p>
       <Editor type="method" />
       {rows.map((m) => (
@@ -196,16 +197,13 @@ async function History({
         ? !!d.receipt || d.status === "Awaiting payment"
         : true,
   );
-  const currencies = orders
-    .filter((o) => o.data.status === "Awaiting payment")
-    .map((o) => o.data.offer?.currency);
+  const awaiting = orders.some((o) => o.data.status === "Awaiting payment");
   const methods =
-    staff || !currencies.length
+    staff || !awaiting
       ? []
       : (
           await db().query<Payment>(
-            "SELECT * FROM freight.payment_methods WHERE active AND data->>'currency'=ANY($1::text[])",
-            [currencies],
+            "SELECT * FROM freight.payment_methods WHERE active AND (data->>'currency'='KES' OR (data->>'currency'='GBP' AND data->>'kind'='Bank')) ORDER BY data->>'currency' DESC,id",
           )
         ).rows;
   if (!orders.length && view !== "orders")

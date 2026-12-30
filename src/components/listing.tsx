@@ -246,9 +246,10 @@ export function Listing({
             </small>
           )}
           <small>
-            Payment is in KES via M-PESA or NCBA. The rate is fixed when we
-            issue your offer. Includes goods and international delivery. We
-            confirm duties, local delivery and the final price before payment.
+            Pay in KES via M-PESA or NCBA, or in GBP by UK bank transfer. The
+            rate is fixed when we issue your offer. Includes goods and
+            international delivery. We confirm duties, local delivery and the
+            final price before payment.
           </small>
           {row.stock >= minimum &&
             checkout(

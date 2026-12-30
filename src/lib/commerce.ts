@@ -98,7 +98,7 @@ export type Listing<T> = {
 };
 export type Item = Listing<Product> & { stock: number };
 export type Payment = Listing<Method>;
-export const termsVersion = "2026-12-29";
+export const termsVersion = "2026-12-29-dual-currency";
 export const steps = [
   "Requested",
   "Quoted",
@@ -131,11 +131,31 @@ export type OrderData = Omit<z.infer<typeof sourceSchema>, "budget"> & {
   };
   status: (typeof steps)[number] | "Cancelled";
   offer?: z.infer<typeof offerSchema> & {
+    gbp?: import("./pricing").Settlement["fx"];
     fx?: import("./pricing").Settlement["fx"];
   };
-  receipt?: { name: string; reference: string; clearedCents?: number };
+  receipt?: {
+    name: string;
+    reference: string;
+    clearedCents?: number;
+    methodId?: string;
+    methodVersion?: number;
+    provider?: string;
+    account?: string;
+    currency?: "KES" | "GBP";
+    total?: number;
+  };
   history: { status: string; at: string; note: string }[];
 };
+export function paymentDue(offer: OrderData["offer"], method: Method) {
+  if (!offer) return;
+  if (method.currency === "KES" && offer.currency === "KES")
+    return { currency: method.currency, total: offer.total };
+  if (method.currency === "GBP" && method.kind === "Bank") {
+    const total = offer.currency === "GBP" ? offer.total : offer.gbp?.amount;
+    if (total) return { currency: method.currency, total };
+  }
+}
 export type Order = {
   id: string;
   version: number;

@@ -8,6 +8,8 @@ export async function register() {
       await migrateAptamil();
       const { seedUkTransfers } = await import("./lib/uk-transfers");
       await seedUkTransfers();
+      const { upgradeOpenOffers } = await import("./lib/pricing-store");
+      await upgradeOpenOffers();
       const { startFx } = await import("./lib/fx-job");
       startFx();
     }

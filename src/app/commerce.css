@@ -1474,3 +1474,38 @@
     grid-row: 1/3;
   }
 }
+
+.commerce .order-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.commerce .order-accounts .order-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 6px 10px;
+  padding: 18px;
+  margin: 0;
+  border: 1px solid #cdd2e3;
+  border-radius: 16px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.commerce .order-account:has(:checked) {
+  background: var(--mist);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.commerce .order-account span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.commerce .order-account small {
+  grid-column: 2;
+  margin: 0;
+  white-space: pre-line;
+}

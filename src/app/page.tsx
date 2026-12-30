@@ -68,8 +68,8 @@ export default function Home() {
                 the estimated delivery time.
               </li>
               <li>
-                <h3>Pay in Kenya</h3>Accept your offer, pay via M-PESA or NCBA
-                and submit your reference.
+                <h3>Pay in KES or GBP</h3>Choose M-PESA or NCBA for KES, or a UK
+                bank transfer for GBP, and submit your reference.
               </li>
               <li>
                 <h3>Follow your order</h3>See when your items are purchased,

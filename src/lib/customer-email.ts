@@ -10,6 +10,7 @@ type Payload = {
   origin?: string;
   destination?: string;
   total?: number;
+  gbp?: number;
   currency?: string;
   transit?: string;
   number?: string;
@@ -85,7 +86,7 @@ const templates: Record<string, [string, string]> = {
   ],
   "Order Awaiting payment": [
     "Your offer is accepted",
-    "Open My orders for the current M-Pesa or bank instructions. Pay the quoted amount in KES and submit your transaction reference there.",
+    "Open My orders for the current M-Pesa or bank instructions. Pay the full amount shown for one account in its listed currency, then submit your transaction reference there.",
   ],
   "Payment correction": [
     "Please review your payment reference",
@@ -253,8 +254,11 @@ export function customerEmail(
       : "";
   const fields: [string, string][] = [];
   if (p.code) fields.push(["Verification code", p.code]);
-  if (order && typeof p.total === "number")
-    fields.push(["Order total", money(p.total, p.currency)]);
+  if ((order || staff) && typeof p.total === "number")
+    fields.push([
+      "Order total",
+      money(p.total, p.currency) + (p.gbp ? " or " + money(p.gbp, "GBP") : ""),
+    ]);
   if (p.ref) fields.push(["Reference", p.ref]);
   if (p.account) {
     if (p.mode) fields.push(["Service", p.mode]);

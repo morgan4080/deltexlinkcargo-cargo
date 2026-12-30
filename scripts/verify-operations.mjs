@@ -312,6 +312,7 @@ const a = user("alice"),
       revision: await revision(),
     });
     const issued = (await first("orders")).data.offer;
+    assert.equal(issued.gbp.amount, 125);
     assert.equal(issued.total, 21205);
     assert.equal(issued.currency, "KES");
     assert.equal(issued.fx.rate, 169.64);
@@ -321,7 +322,11 @@ const a = user("alice"),
     await assert.rejects(action(c, "accept", 2));
     assert.equal((await first("products")).stock, 0);
     const payment = await first("payment_methods");
-    const receipt = { method: payment.id, reference: "sample" };
+    const receipt = {
+      method: payment.id,
+      reference: "sample",
+      ["methodVersion-" + payment.id]: 4,
+    };
     await submit(a, "method", {
       ...method,
       id: payment.id,
@@ -399,6 +404,68 @@ const a = user("alice"),
       submit(c, "source", { ...source, url: "javascript:test" }),
     );
     await submit(c, "source", source);
+    const sourceId = (
+      await db().query(
+        "SELECT id FROM freight.orders WHERE data#>>'{items,0,name}'='Tools' AND data->'product' IS NULL",
+      )
+    ).rows[0].id;
+    const sourcing = (person, op, version, values = {}) =>
+      submit(person, op, { id: sourceId, version, ...values });
+    await sourcing(o, "quote", 1, { ...offer, total: 17001, currency: "KES" });
+    await sourcing(c, "accept", 2);
+    const readSource = async () =>
+      (
+        await db().query(
+          "SELECT data,version FROM freight.orders WHERE id=$1",
+          [sourceId],
+        )
+      ).rows[0];
+    assert.equal((await readSource()).data.offer.gbp.amount, 100.01);
+    await db().query(
+      "UPDATE freight.orders SET data=data #- '{offer,gbp}' WHERE id=$1",
+      [sourceId],
+    );
+    const { upgradeOpenOffers } = require("../src/lib/pricing-store.ts");
+    await upgradeOpenOffers();
+    await upgradeOpenOffers();
+    assert.equal((await readSource()).version, 4);
+    assert.equal((await readSource()).data.offer.gbp.amount, 100.01);
+    assert.equal((await readSource()).data.offer.total, 17001);
+    const { seedUkTransfers: addBanks } = require("../src/lib/uk-transfers.ts");
+    await addBanks();
+    const banks = (
+      await db().query(
+        "SELECT id FROM freight.payment_methods WHERE data->>'currency'='GBP' ORDER BY id",
+      )
+    ).rows;
+    const transfer = (i) => ({
+      method: banks[i].id,
+      ["methodVersion-" + banks[i].id]: 1,
+      reference: "UK-ORDER-" + i,
+    });
+    await sourcing(c, "payment", 4, transfer(0));
+    await assert.rejects(
+      sourcing(a, "next", 5, { cleared: "17001" }),
+      /exact cleared/,
+    );
+    await sourcing(a, "reject", 5, { note: "Check bank" });
+    await sourcing(c, "payment", 6, transfer(1));
+    await assert.rejects(
+      sourcing(a, "next", 7, { cleared: "100" }),
+      /exact cleared/,
+    );
+    await sourcing(a, "next", 7, { cleared: "100.01" });
+    const paidSource = (await readSource()).data;
+    assert.equal(paidSource.receipt.currency, "GBP");
+    assert.equal(paidSource.receipt.clearedCents, 10001);
+    assert.equal(paidSource.receipt.methodId, banks[1].id);
+    assert.equal(paidSource.status, "Paid");
+    assert(
+      paidSource.history.some(
+        (h) => h.note.includes("UK-ORDER-0") && h.note.includes("GBP"),
+      ),
+    );
+    assert(paidSource.history.at(-1).note.includes("UK-ORDER-1"));
     const cargo = {
       mode: "Sea",
       origin: "United Kingdom",
@@ -637,7 +704,7 @@ const a = user("alice"),
       terms: "Delivered",
     });
     await submit(c, "accept", { id: mixOrder.id, version: 2 });
-    await submit(c, "payment", { id: mixOrder.id, version: 3, ...receipt });
+    await submit(c, "payment", { id: mixOrder.id, version: 3, ...transfer(0) });
     await submit(a, "reject", {
       id: mixOrder.id,
       version: 4,

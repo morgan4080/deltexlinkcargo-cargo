@@ -343,8 +343,8 @@ export function CatalogueProduct({
           )}
           <small>
             {currency !== "KES" && "Display conversions are indicative. "}We
-            confirm availability and delivery to your town before payment in
-            KES.
+            confirm availability and delivery to your town before payment in KES
+            or GBP.
           </small>
           {!adding &&
             checkout(

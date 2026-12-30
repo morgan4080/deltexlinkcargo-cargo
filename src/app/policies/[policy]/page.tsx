@@ -60,7 +60,7 @@ const policies = {
       ],
       [
         "Pricing and payment",
-        "Display currencies and estimated freight help you compare options. Your offer states the amount payable in Kenyan shillings. Later exchange-rate changes do not change an issued total. Only pay through the instructions shown in the portal or on a verified invoice. We record cleared payments in full. If you paid a different amount, contact us for reconciliation before sending more money. Never share a PIN or one-time code.",
+        "Display currencies and estimated freight help you compare options. Where an order offers Kenyan shillings and pounds sterling, pay the full amount in one currency using the corresponding account. Later exchange-rate changes do not change an issued total. Only pay through the instructions shown in the portal or on a verified invoice. We record cleared payments in full. If you paid a different amount, contact us for reconciliation before sending more money. Never share a PIN or one-time code.",
       ],
       [
         "Product details and bulk purchases",
