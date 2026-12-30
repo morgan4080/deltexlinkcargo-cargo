@@ -1,0 +1,88 @@
+[
+  {
+    "name": "Kendamil Classic · 6 × 800 g",
+    "description": "One box contains six 800 g tins of the same stage. Choose First Infant Milk, Follow-On Milk or Toddler Milk.",
+    "longDescription": "Sold in whole boxes with air freight from the UK to Kenya included. Each quantity you enter is a box of six tins. Check the stage and manufacturer’s label before ordering. Breastfeeding is best for babies. Ask a healthcare professional for advice on infant feeding. Follow-on milk is for babies aged six months and over as part of a varied diet.",
+    "origin": "United Kingdom",
+    "kind": "Single",
+    "pack": 1,
+    "price": 21318.96,
+    "image": "/kendamil/5-6-1.webp",
+    "catalogue": {
+      "brand": "Kendamil",
+      "section": "Baby formula",
+      "airOnly": true,
+      "boxOnly": true,
+      "sale": "single",
+      "variants": [
+        {
+          "code": "5-6-1",
+          "label": "Stage 1 · First Infant Milk · 6 × 800 g",
+          "air": 3553.16,
+          "casePrice": 21318.96,
+          "image": "/kendamil/5-6-1.webp",
+          "source": "https://kendamil.com/products/classic-first-infant-milk"
+        },
+        {
+          "code": "5-6-2",
+          "label": "Stage 2 · Follow-On Milk · 6 × 800 g",
+          "air": 3553.16,
+          "casePrice": 21318.96,
+          "image": "/kendamil/5-6-2.webp",
+          "source": "https://kendamil.com/products/classic-follow-on-milk"
+        },
+        {
+          "code": "5-6-3",
+          "label": "Stage 3 · Toddler Milk · 6 × 800 g",
+          "air": 3553.16,
+          "casePrice": 21318.96,
+          "image": "/kendamil/5-6-3.webp",
+          "source": "https://kendamil.com/products/classic-toddler-milk"
+        }
+      ]
+    }
+  },
+  {
+    "name": "Kendamil Organic · 6 × 800 g",
+    "description": "One box contains six 800 g tins of the same stage. Choose First Infant Milk, Follow-On Milk or Toddler Milk.",
+    "longDescription": "Sold in whole boxes with air freight from the UK to Kenya included. Each quantity you enter is a box of six tins. Check the stage and manufacturer’s label before ordering. Breastfeeding is best for babies. Ask a healthcare professional for advice on infant feeding. Follow-on milk is for babies aged six months and over as part of a varied diet.",
+    "origin": "United Kingdom",
+    "kind": "Single",
+    "pack": 1,
+    "price": 23455.2,
+    "image": "/kendamil/5-7-1.webp",
+    "catalogue": {
+      "brand": "Kendamil",
+      "section": "Baby formula",
+      "airOnly": true,
+      "boxOnly": true,
+      "sale": "single",
+      "variants": [
+        {
+          "code": "5-7-1",
+          "label": "Stage 1 · First Infant Milk · 6 × 800 g",
+          "air": 3909.2,
+          "casePrice": 23455.2,
+          "image": "/kendamil/5-7-1.webp",
+          "source": "https://kendamil.com/products/organic-first-infant-milk"
+        },
+        {
+          "code": "5-7-2",
+          "label": "Stage 2 · Follow-On Milk · 6 × 800 g",
+          "air": 3909.2,
+          "casePrice": 23455.2,
+          "image": "/kendamil/5-7-2.webp",
+          "source": "https://kendamil.com/products/organic-follow-on-milk"
+        },
+        {
+          "code": "5-7-3",
+          "label": "Stage 3 · Toddler Milk · 6 × 800 g",
+          "air": 3909.2,
+          "casePrice": 23455.2,
+          "image": "/kendamil/5-7-3.webp",
+          "source": "https://kendamil.com/products/organic-toddler-milk"
+        }
+      ]
+    }
+  }
+]

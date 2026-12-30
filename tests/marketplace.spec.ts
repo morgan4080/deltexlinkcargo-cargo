@@ -378,3 +378,30 @@ test("Wholesale slide opens a shareable selection of pallets and wholesale stock
   await expect(page).toHaveURL(/\/marketplace$/);
   expect(await count()).toBeGreaterThan(combined);
 });
+
+test("Kendamil stages are sold by the box with matching photos", async ({
+  page,
+}) => {
+  for (const [id, code, price] of [
+    ["42c68159-264e-5e38-82ee-e8de0643eb26", "5-6", "21,318.96"],
+    ["802c7d6d-86e8-50fa-8a45-ac3e6dadf717", "5-7", "23,455.20"],
+  ]) {
+    await page.goto("/marketplace?listing=" + id);
+    for (const stage of [1, 2, 3]) {
+      await page
+        .getByRole("button", { name: "Stage " + stage, exact: true })
+        .click();
+      const img = page.locator(".product-media:visible .product-image img");
+      await expect(img).toHaveJSProperty(
+        "src",
+        new URL("/kendamil/" + code + "-" + stage + ".webp", page.url()).href,
+      );
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+      await expect(page.locator(".totals:visible")).toContainText("1 box");
+      await expect(page.locator(".totals:visible")).toContainText(price);
+    }
+  }
+});

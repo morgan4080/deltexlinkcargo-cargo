@@ -108,6 +108,11 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
         </p>
       ) : c.staffOnly ? (
         <p>Internal reference only. These prices are not published.</p>
+      ) : c.boxOnly ? (
+        <p>
+          Enter the delivered KES price per box of six tins, including air
+          freight.
+        </p>
       ) : c.airOnly ? (
         <p>
           Air only · Enter the delivered KES price per pack. The six-pack total
@@ -145,8 +150,8 @@ function CatalogueFields({ row, done }: { row: Item; done: () => void }) {
                 <Amount
                   price
                   name={"air" + i}
-                  label="Air per tin"
-                  value={v.air}
+                  label={c.boxOnly ? "Air per box" : "Air per tin"}
+                  value={c.boxOnly ? v.casePrice : v.air}
                 />
                 {!c.airOnly && (
                   <Amount

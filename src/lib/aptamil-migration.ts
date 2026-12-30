@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import kendamil from "../../scripts/kendamil.json";
 import products from "../../scripts/aptamil.json";
 import { db } from "./operations";
 import type { Item } from "./commerce";
@@ -8,8 +9,10 @@ export async function migrateAptamil() {
   const client = await db().connect();
   try {
     await client.query("BEGIN");
-    await client.query("SET LOCAL deltex.actor='Aptamil catalogue migration'");
-    for (const product of products) {
+    await client.query(
+      "SET LOCAL deltex.actor='Infant milk catalogue migration'",
+    );
+    for (const product of [...products, ...kendamil]) {
       const code = product.catalogue.variants[0].code;
       const hex = createHash("sha256")
         .update("uk-price-list/" + code)
@@ -32,7 +35,10 @@ export async function migrateAptamil() {
       const previous = record.data.catalogue;
       // Apply this supplier sheet once, including the previously edited Advanced listing.
       // Preserve publication state, stock, sales settings and later staff price changes.
-      const revision = product.catalogue.advancedRevision;
+      const revision =
+        "advancedRevision" in product.catalogue
+          ? product.catalogue.advancedRevision
+          : undefined;
       if (
         revision &&
         previous &&
@@ -64,7 +70,7 @@ export async function migrateAptamil() {
       }
       if (!previous?.staffOnly || previous.variants[0]?.code !== code) continue;
       const listing = structuredClone(product);
-      if (previous.edited && !revision) {
+      if (previous.edited && !revision && !("boxOnly" in listing.catalogue)) {
         for (const variant of listing.catalogue.variants) {
           const saved = previous.variants.find((v) => v.code === variant.code);
           if (saved?.air && saved.casePrice) {

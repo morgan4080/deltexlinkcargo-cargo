@@ -497,10 +497,16 @@ function dataFor(g) {
     image: first.image,
   };
 }
-const data = groups.map(dataFor);
-for (const product of JSON.parse(
-  readFileSync(new URL("./aptamil.json", import.meta.url), "utf8"),
-)) {
+const milkProducts = ["aptamil", "kendamil"].flatMap((name) =>
+  JSON.parse(readFileSync(new URL(`./${name}.json`, import.meta.url), "utf8")),
+);
+const publishedCodes = new Set(
+  milkProducts.map((p) => p.catalogue.variants[0].code),
+);
+const data = groups
+  .filter((g) => !publishedCodes.has(g.variants[0].code))
+  .map(dataFor);
+for (const product of milkProducts) {
   for (const v of product.catalogue.variants) {
     assert(
       !keys.has(v.code) &&
@@ -530,7 +536,7 @@ try {
     const id =
       hex.slice(0, 12) + "5" + hex.slice(13, 16) + "8" + hex.slice(17, 32);
     await db.query(
-      "INSERT INTO freight.products AS p (id,data,active,stock) VALUES($1,$2,$3,0) ON CONFLICT(id) DO UPDATE SET data=excluded.data,version=p.version+1 WHERE p.data ? 'catalogue' AND p.data#>>'{catalogue,edited}' IS DISTINCT FROM 'true' AND p.data IS DISTINCT FROM excluded.data",
+      "INSERT INTO freight.products AS p (id,data,active,stock) VALUES($1,$2,$3,0) ON CONFLICT(id) DO UPDATE SET data=excluded.data,active=CASE WHEN p.data#>>'{catalogue,staffOnly}'='true' THEN excluded.active ELSE p.active END,version=p.version+1 WHERE p.data ? 'catalogue' AND p.data#>>'{catalogue,edited}' IS DISTINCT FROM 'true' AND p.data IS DISTINCT FROM excluded.data",
       [id, p, !p.catalogue.staffOnly],
     );
   }

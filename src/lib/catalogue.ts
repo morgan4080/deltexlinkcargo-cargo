@@ -25,6 +25,7 @@ export type Catalogue = {
   variants: Variant[];
   staffOnly?: boolean;
   airOnly?: boolean;
+  boxOnly?: boolean;
   advancedRevision?: string;
   minimum?: number;
   edited?: boolean;
@@ -64,7 +65,9 @@ export function quoteMix(c: Catalogue, quantities: Mix, mode: "Sea" | "Air") {
   for (const [code, n] of entries) {
     const variant = c.variants.find((v) => v.code === code);
     const unit = c.airOnly
-      ? variant?.air
+      ? c.boxOnly
+        ? variant?.casePrice
+        : variant?.air
       : variant?.[tier]?.[mode === "Sea" ? 0 : 1];
     if (!variant || !unit || !Number.isSafeInteger(n) || n < 1) return;
     cents += Math.round(unit * 100) * n;

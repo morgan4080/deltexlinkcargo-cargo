@@ -231,9 +231,14 @@ export async function saveCommerce(
           );
           for (const [i, v] of c.variants.entries()) {
             v.air = pricing.parse(fields["air" + i]);
-            v.casePrice = Math.round(v.air * 600) / 100;
+            if (c.boxOnly) {
+              v.casePrice = v.air;
+              v.air = Math.round((v.casePrice * 100) / 6) / 100;
+            } else v.casePrice = Math.round(v.air * 600) / 100;
           }
-          p.price = Math.min(...c.variants.map((v) => v.air!));
+          p.price = Math.min(
+            ...c.variants.map((v) => (c.boxOnly ? v.casePrice! : v.air!)),
+          );
         } else if (stock) {
           if (sale === "request") Reflect.deleteProperty(p, "price");
           else p.price = pricing.parse(fields.price);

@@ -791,7 +791,10 @@ export function Shop({
                     <h2>{p.name}</h2>
                   </Link>
                   <p className="listing-description">{p.description}</p>
-                  <strong>From {format(p.price, "KES")} / unit</strong>
+                  <strong>
+                    From {format(p.price, "KES")} /{" "}
+                    {p.catalogue.boxOnly ? "box" : "unit"}
+                  </strong>
                   <small>
                     {sale === "single"
                       ? "Single item"

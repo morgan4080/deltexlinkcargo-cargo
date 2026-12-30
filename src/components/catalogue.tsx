@@ -141,7 +141,9 @@ export function CatalogueProduct({
               {c.airOnly ? (
                 <>
                   <div>
-                    <dt>Air · per pack</dt>
+                    <dt>
+                      {c.boxOnly ? "Per tin (equivalent)" : "Air · per pack"}
+                    </dt>
                     <dd>{money(focus.air!, "KES")}</dd>
                   </div>
                   <div>
@@ -181,13 +183,21 @@ export function CatalogueProduct({
           <h1>{p.name}</h1>
           <div className="product-price">
             {price(
-              c.airOnly ? focus.air! : focus[tier]![mode === "Sea" ? 0 : 1],
+              c.boxOnly
+                ? focus.casePrice!
+                : c.airOnly
+                  ? focus.air!
+                  : focus[tier]![mode === "Sea" ? 0 : 1],
             )}{" "}
-            <small>per unit · {tier}</small>
+            <small>
+              per {c.boxOnly ? "box" : "unit"} · {tier}
+            </small>
           </div>
           <p>
             {sale === "single"
-              ? "Available individually."
+              ? c.boxOnly
+                ? "Minimum order of 1 box (6 × 800 g). Enter quantities in whole boxes."
+                : "Available individually."
               : sale === "tiered"
                 ? "Retail for 1–" +
                   (threshold - 1) +
@@ -252,7 +262,11 @@ export function CatalogueProduct({
                     {v.label}
                     <small>
                       {price(
-                        c.airOnly ? v.air! : v[tier]![mode === "Sea" ? 0 : 1],
+                        c.boxOnly
+                          ? v.casePrice!
+                          : c.airOnly
+                            ? v.air!
+                            : v[tier]![mode === "Sea" ? 0 : 1],
                       )}{" "}
                       each
                     </small>
@@ -306,8 +320,15 @@ export function CatalogueProduct({
           </div>
           <div className="totals" aria-live="polite">
             <div>
-              {total} {total === 1 ? "unit" : "units"} · {tier}{" "}
-              <span>Freight included</span>
+              {total}{" "}
+              {c.boxOnly
+                ? total === 1
+                  ? "box"
+                  : "boxes"
+                : total === 1
+                  ? "unit"
+                  : "units"}{" "}
+              · {tier} <span>Freight included</span>
             </div>
             <div>
               Order total{" "}
@@ -315,7 +336,10 @@ export function CatalogueProduct({
             </div>
           </div>
           {!result && (
-            <p role="alert">Choose between {minimum} and 10,000 units.</p>
+            <p role="alert">
+              Choose between {minimum} and 10,000{" "}
+              {c.boxOnly ? "boxes" : "units"}.
+            </p>
           )}
           <small>
             {currency !== "KES" && "Display conversions are indicative. "}We

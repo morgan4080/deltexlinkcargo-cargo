@@ -748,6 +748,17 @@ const a = user("alice"),
           advancedId,
         ])
       ).rows[0];
+    for (const product of require("./kendamil.json")) {
+      const { catalogue } = product;
+      for (const v of catalogue.variants) {
+        assert.equal(
+          quoteMix(catalogue, { [v.code]: 1 }, "Air").total,
+          product.price,
+        );
+        assert.equal(quoteMix(catalogue, { [v.code]: 0.5 }, "Air"), undefined);
+        assert.equal(quoteMix(catalogue, { [v.code]: 1 }, "Sea"), undefined);
+      }
+    }
     const migrated = await updatedMilk();
     assert.deepEqual(
       migrated.data.catalogue.variants,
